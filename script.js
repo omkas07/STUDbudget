@@ -18,6 +18,13 @@ const REPEAT_UNITS = {
   year: { once: "Каждый год", short: "г.", plural: "лет" },
 };
 
+// Группировки статистики: подписи для среднего, счётчика и заголовка
+const PERIODS = {
+  day: { per: "в день", count: "Дней", title: "По дням" },
+  week: { per: "в неделю", count: "Недель", title: "По неделям" },
+  month: { per: "в месяц", count: "Месяцев", title: "По месяцам" },
+};
+
 // Дни недели по номерам Date.getDay(): воскресенье — 0
 const WEEKDAYS = [
   { short: "Вс", name: "воскресенье", ending: "-е", last: "Последнее" },
@@ -68,7 +75,24 @@ const limitStatus = document.getElementById("limit-status");
 const limitWarning = document.getElementById("limit-warning");
 const listEmpty = document.getElementById("list-empty");
 const operationList = document.getElementById("operation-list");
-const reports = { expense: findReport("expense"), income: findReport("income") };
+const monthReports = [findReport("", "expense"), findReport("", "income")];
+const statsReports = [findReport("stats-", "expense"), findReport("stats-", "income")];
+const statsTab = document.getElementById("tab-stats");
+const statsView = document.getElementById("stats-view");
+const statsFrom = document.getElementById("stats-from");
+const statsTo = document.getElementById("stats-to");
+const statsUnit = document.getElementById("stats-unit");
+const statsIncome = document.getElementById("stats-income");
+const statsExpense = document.getElementById("stats-expense");
+const statsBalance = document.getElementById("stats-balance");
+const statsAverageIncomeLabel = document.getElementById("stats-average-income-label");
+const statsAverageIncome = document.getElementById("stats-average-income");
+const statsAverageExpenseLabel = document.getElementById("stats-average-expense-label");
+const statsAverageExpense = document.getElementById("stats-average-expense");
+const statsCount = document.getElementById("stats-count");
+const statsPeriodsTitle = document.getElementById("stats-periods-title");
+const statsEmpty = document.getElementById("stats-empty");
+const statsPeriods = document.getElementById("stats-periods");
 const themeButton = document.getElementById("theme-button");
 const mainTab = document.getElementById("tab-main");
 const historyTab = document.getElementById("tab-history");
@@ -83,6 +107,13 @@ const historyExpense = document.getElementById("history-expense");
 const historyClosing = document.getElementById("history-closing");
 const historyEmpty = document.getElementById("history-empty");
 const historyDays = document.getElementById("history-days");
+
+// Вкладки: кнопка и то, что она открывает
+const tabs = [
+  { button: mainTab, view: mainView },
+  { button: historyTab, view: historyView },
+  { button: statsTab, view: statsView },
+];
 
 let operations = loadList(STORAGE_KEY);
 let regulars = loadList(REGULAR_KEY).filter((regular) => regular.next);
@@ -639,19 +670,21 @@ function renderLimit(expense) {
   totalsSection.classList.toggle("over-limit", isOver);
 }
 
-// Находит элементы блока с диаграммой расходов или доходов
-function findReport(type) {
+// Находит элементы блока с диаграммой: prefix отличает главную вкладку от статистики
+function findReport(prefix, type) {
+  const name = prefix + type;
   return {
-    empty: document.getElementById(`${type}-report-empty`),
-    content: document.getElementById(`${type}-report-content`),
-    rows: document.getElementById(`${type}-rows`),
-    chart: document.getElementById(`${type}-chart`),
-    legend: document.getElementById(`${type}-legend`),
+    type,
+    empty: document.getElementById(`${name}-report-empty`),
+    content: document.getElementById(`${name}-report-content`),
+    rows: document.getElementById(`${name}-rows`),
+    chart: document.getElementById(`${name}-chart`),
+    legend: document.getElementById(`${name}-legend`),
   };
 }
 
 // Выводит таблицу категорий: сумма и доля от общей суммы
-function renderCategories(type, categories, total) {
+function renderCategories(view, categories, total) {
   const rows = categories.map(({ name, sum }) => {
     const row = document.createElement("tr");
     row.append(
@@ -661,39 +694,40 @@ function renderCategories(type, categories, total) {
     );
     return row;
   });
-  reports[type].rows.replaceChildren(...rows);
+  view.rows.replaceChildren(...rows);
 }
 
 // Рисует круговую диаграмму через conic-gradient и легенду к ней
-function renderChart(type, categories, total) {
+function renderChart(view, categories, total) {
   let start = 0;
   const sectors = categories.map(({ name, sum }) => {
     const end = start + (sum / total) * 100;
-    const sector = `${getCategoryColor(type, name)} ${start}% ${end}%`;
+    const sector = `${getCategoryColor(view.type, name)} ${start}% ${end}%`;
     start = end;
     return sector;
   });
-  reports[type].chart.style.background = `conic-gradient(${sectors.join(", ")})`;
+  view.chart.style.background = `conic-gradient(${sectors.join(", ")})`;
 
   const items = categories.map(({ name }) => {
     const marker = createNode("span", "legend-color");
-    marker.style.background = getCategoryColor(type, name);
+    marker.style.background = getCategoryColor(view.type, name);
 
     const item = document.createElement("li");
     item.append(marker, createNode("span", "", name));
     return item;
   });
-  reports[type].legend.replaceChildren(...items);
+  view.legend.replaceChildren(...items);
 }
 
 // Показывает категории с диаграммой или сообщение, что расходов (доходов) нет
-function renderReport(type, list, total) {
-  const categories = groupByCategory(list, type);
+function renderReport(view, list) {
+  const categories = groupByCategory(list, view.type);
+  const total = calcTotals(list)[view.type];
   const hasData = categories.length > 0;
-  reports[type].empty.hidden = hasData;
-  reports[type].content.hidden = !hasData;
-  renderCategories(type, categories, total);
-  renderChart(type, categories, total);
+  view.empty.hidden = hasData;
+  view.content.hidden = !hasData;
+  renderCategories(view, categories, total);
+  renderChart(view, categories, total);
 }
 
 // Отбирает операции за период; пустая граница означает «без ограничения»
@@ -760,15 +794,134 @@ function renderHistory() {
     : "За выбранный период операций нет.";
 }
 
-// Открывает вкладку «Главная» или «История»
-function showTab(isHistory) {
-  mainView.hidden = isHistory;
-  historyView.hidden = !isHistory;
-  mainTab.setAttribute("aria-pressed", String(!isHistory));
-  historyTab.setAttribute("aria-pressed", String(isHistory));
+// Возвращает ключ периода для даты: сам день, понедельник её недели или месяц
+function getPeriodKey(date, unit) {
+  if (unit === "month") {
+    return date.slice(0, 7);
+  }
+  if (unit === "week") {
+    const day = parseInputDate(date);
+    const daysFromMonday = (day.getDay() + 6) % 7;
+    return formatInputDate(
+      new Date(day.getFullYear(), day.getMonth(), day.getDate() - daysFromMonday),
+    );
+  }
+  return date;
 }
 
-// Перерисовывает все части страницы: главную по выбранному месяцу и выписку
+// Делает из ключа периода подпись: дату, диапазон недели или название месяца
+function getPeriodTitle(key, unit) {
+  if (unit === "month") {
+    return parseInputDate(`${key}-01`).toLocaleDateString("ru-RU", {
+      month: "long",
+      year: "numeric",
+    });
+  }
+  if (unit === "week") {
+    const monday = parseInputDate(key);
+    const sunday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 6);
+    return `${formatDate(key)} – ${formatDate(formatInputDate(sunday))}`;
+  }
+  return formatDate(key);
+}
+
+// Считает, сколько дней, недель или месяцев от первой даты до последней включительно
+function countPeriods(start, end, unit) {
+  const first = parseInputDate(start);
+  const last = parseInputDate(end);
+
+  if (unit === "month") {
+    return (last.getFullYear() - first.getFullYear()) * 12 + last.getMonth() - first.getMonth() + 1;
+  }
+  const getNumber = unit === "week" ? getWeekNumber : getDayNumber;
+  return getNumber(last) - getNumber(first) + 1;
+}
+
+// Считает доходы и расходы по каждому периоду, новые периоды сверху
+function groupByPeriod(list, unit) {
+  const keys = [...new Set(list.map(({ date }) => getPeriodKey(date, unit)))].sort().reverse();
+  return keys.map((key) => ({
+    key,
+    ...calcTotals(list.filter(({ date }) => getPeriodKey(date, unit) === key)),
+  }));
+}
+
+// Создаёт полосу столбчатой диаграммы с подписью и суммой
+function createBar(label, type, amount, max) {
+  const fill = createNode("span", `bar-fill bar-${type}`);
+  fill.style.width = `${(amount / max) * 100}%`;
+  const track = createNode("span", "bar-track");
+  track.append(fill);
+
+  const row = createNode("div", "bar-row");
+  row.append(createNode("span", "bar-label", label), track, createNode("span", type, formatMoney(amount)));
+  return row;
+}
+
+// Выводит доходы и расходы по периодам полосами в общем масштабе
+function renderPeriods(periods, unit) {
+  const max = Math.max(...periods.flatMap(({ income, expense }) => [income, expense]));
+  const blocks = periods.map(({ key, income, expense }) => {
+    const block = createNode("div", "period");
+    block.append(
+      createNode("h3", "", getPeriodTitle(key, unit)),
+      createBar("Доход", "income", income, max),
+      createBar("Расход", "expense", expense, max),
+    );
+    return block;
+  });
+  statsPeriods.replaceChildren(...blocks);
+}
+
+// Выводит статистику за выбранный период: итоги, средние, диаграммы и разбивку
+function renderStats() {
+  const from = statsFrom.value;
+  const to = statsTo.value;
+  const unit = statsUnit.value;
+  const isWrongPeriod = from !== "" && to !== "" && from > to;
+  const period = isWrongPeriod ? [] : filterByPeriod(operations, from, to);
+  const totals = calcTotals(period);
+  const names = PERIODS[unit];
+
+  // Пустые дни, недели и месяцы внутри периода тоже участвуют в среднем
+  let count = 0;
+  if (period.length) {
+    const dates = period.map(({ date }) => date).sort();
+    const lastDate = dates[dates.length - 1];
+    const today = getToday();
+    const end = to || (lastDate > today ? lastDate : today);
+    count = countPeriods(from || dates[0], end, unit);
+  }
+
+  statsIncome.textContent = formatMoney(totals.income);
+  statsExpense.textContent = formatMoney(totals.expense);
+  statsBalance.textContent = formatMoney(totals.balance);
+  statsBalance.classList.toggle("expense", totals.balance < 0);
+  statsAverageIncomeLabel.textContent = `Средний доход ${names.per}`;
+  statsAverageIncome.textContent = formatMoney(count ? roundMoney(totals.income / count) : 0);
+  statsAverageExpenseLabel.textContent = `Средний расход ${names.per}`;
+  statsAverageExpense.textContent = formatMoney(count ? roundMoney(totals.expense / count) : 0);
+  statsCount.textContent = `${names.count} в расчёте среднего: ${count}`;
+
+  statsReports.forEach((view) => renderReport(view, period));
+
+  statsPeriodsTitle.textContent = names.title;
+  statsEmpty.hidden = period.length > 0;
+  statsEmpty.textContent = isWrongPeriod
+    ? "Начальная дата позже конечной."
+    : "За выбранный период операций нет.";
+  renderPeriods(groupByPeriod(period, unit), unit);
+}
+
+// Открывает выбранную вкладку и отмечает её кнопку
+function showTab(selectedTab) {
+  tabs.forEach(({ button, view }) => {
+    view.hidden = button !== selectedTab;
+    button.setAttribute("aria-pressed", String(button === selectedTab));
+  });
+}
+
+// Перерисовывает все части страницы: главную, выписку и статистику
 function render() {
   const monthOperations = filterByMonth(operations, getSelectedMonth());
   const totals = calcTotals(monthOperations);
@@ -776,10 +929,10 @@ function render() {
   renderList(monthOperations);
   renderTotals(totals);
   renderLimit(totals.expense);
-  renderReport("expense", monthOperations, totals.expense);
-  renderReport("income", monthOperations, totals.income);
+  monthReports.forEach((view) => renderReport(view, monthOperations));
   renderRegulars();
   renderHistory();
+  renderStats();
 }
 
 // Обрабатывает отправку формы: сохраняет изменения, добавляет операцию или регулярную операцию
@@ -829,11 +982,13 @@ cancelButton.addEventListener("click", resetForm);
 monthInput.addEventListener("input", render);
 limitInput.addEventListener("input", handleLimitInput);
 themeButton.addEventListener("click", toggleTheme);
-mainTab.addEventListener("click", () => showTab(false));
-historyTab.addEventListener("click", () => showTab(true));
+tabs.forEach(({ button }) => button.addEventListener("click", () => showTab(button)));
 historyFrom.addEventListener("input", renderHistory);
 historyTo.addEventListener("input", renderHistory);
 historyType.addEventListener("input", renderHistory);
+statsFrom.addEventListener("input", renderStats);
+statsTo.addEventListener("input", renderStats);
+statsUnit.addEventListener("input", renderStats);
 
 applyTheme(localStorage.getItem(THEME_KEY));
 monthInput.value = getToday().slice(0, 7);

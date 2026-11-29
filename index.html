@@ -15,6 +15,7 @@
   <nav class="tabs">
     <button id="tab-main" type="button" class="button button-secondary" aria-pressed="true">Главная</button>
     <button id="tab-history" type="button" class="button button-secondary" aria-pressed="false">История</button>
+    <button id="tab-stats" type="button" class="button button-secondary" aria-pressed="false">Статистика</button>
   </nav>
 
   <main id="main-view" class="layout">
@@ -238,6 +239,104 @@
     <p id="history-empty" class="empty-message" hidden></p>
     <div id="history-days"></div>
   </section>
+
+  <div id="stats-view" class="stats" hidden>
+    <section class="card">
+      <h2>Статистика</h2>
+      <div class="settings">
+        <div class="field">
+          <label for="stats-from">С даты (пусто — с начала)</label>
+          <input id="stats-from" type="date">
+        </div>
+        <div class="field">
+          <label for="stats-to">По дату (пусто — по сегодня)</label>
+          <input id="stats-to" type="date">
+        </div>
+        <div class="field">
+          <label for="stats-unit">Группировать</label>
+          <select id="stats-unit">
+            <option value="day">По дням</option>
+            <option value="week">По неделям</option>
+            <option value="month">По месяцам</option>
+          </select>
+        </div>
+      </div>
+
+      <dl class="totals history-totals">
+        <div class="total">
+          <dt>Общий доход</dt>
+          <dd id="stats-income" class="income"></dd>
+        </div>
+        <div class="total">
+          <dt>Общий расход</dt>
+          <dd id="stats-expense" class="expense"></dd>
+        </div>
+        <div class="total">
+          <dt>Разница</dt>
+          <dd id="stats-balance"></dd>
+        </div>
+        <div class="total">
+          <dt id="stats-average-income-label"></dt>
+          <dd id="stats-average-income" class="income"></dd>
+        </div>
+        <div class="total">
+          <dt id="stats-average-expense-label"></dt>
+          <dd id="stats-average-expense" class="expense"></dd>
+        </div>
+      </dl>
+      <p id="stats-count" class="empty-message"></p>
+    </section>
+
+    <div class="reports">
+      <section class="card">
+        <h2>Расходы по категориям</h2>
+        <p id="stats-expense-report-empty" class="empty-message" hidden>За выбранный период расходов нет — диаграмму строить не из чего.</p>
+        <div id="stats-expense-report-content">
+          <table class="category-table">
+            <thead>
+              <tr>
+                <th scope="col">Категория</th>
+                <th scope="col">Сумма</th>
+                <th scope="col">Доля</th>
+              </tr>
+            </thead>
+            <tbody id="stats-expense-rows"></tbody>
+          </table>
+          <div class="chart-area">
+            <div id="stats-expense-chart" class="chart" role="img" aria-label="Круговая диаграмма расходов за период"></div>
+            <ul id="stats-expense-legend" class="legend"></ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>Доходы по категориям</h2>
+        <p id="stats-income-report-empty" class="empty-message" hidden>За выбранный период доходов нет — диаграмму строить не из чего.</p>
+        <div id="stats-income-report-content">
+          <table class="category-table">
+            <thead>
+              <tr>
+                <th scope="col">Категория</th>
+                <th scope="col">Сумма</th>
+                <th scope="col">Доля</th>
+              </tr>
+            </thead>
+            <tbody id="stats-income-rows"></tbody>
+          </table>
+          <div class="chart-area">
+            <div id="stats-income-chart" class="chart" role="img" aria-label="Круговая диаграмма доходов за период"></div>
+            <ul id="stats-income-legend" class="legend"></ul>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="card">
+      <h2 id="stats-periods-title"></h2>
+      <p id="stats-empty" class="empty-message" hidden></p>
+      <div id="stats-periods"></div>
+    </section>
+  </div>
 
   <script src="script.js"></script>
 </body>

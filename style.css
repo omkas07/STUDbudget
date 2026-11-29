@@ -74,9 +74,60 @@ h2 {
 .page-header,
 .tabs,
 .layout,
-.history {
+.history,
+.stats {
   max-width: 1100px;
   margin: 0 auto;
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.period {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.period:last-child {
+  border-bottom: none;
+}
+
+.period h3 {
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.bar-label {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.bar-track {
+  height: 12px;
+}
+
+.bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+}
+
+.bar-income {
+  background: var(--income);
+}
+
+.bar-expense {
+  background: var(--expense);
 }
 
 .tabs {
