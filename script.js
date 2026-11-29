@@ -18,6 +18,12 @@ const REPEAT_UNITS = {
   year: { once: "Каждый год", short: "г.", plural: "лет" },
 };
 
+// Цвета календаря: оттенок, самая тёмная яркость и граница, ниже которой текст белый
+const HEAT = {
+  income: { hue: 130, darkest: 22, whiteBelow: 38 },
+  expense: { hue: 0, darkest: 30, whiteBelow: 56 },
+};
+
 // Группировки статистики: подписи для среднего, счётчика и заголовка
 const PERIODS = {
   day: { per: "в день", count: "Дней", title: "По дням" },
@@ -119,17 +125,27 @@ const statementClosing = document.getElementById("statement-closing");
 const statementRows = document.getElementById("statement-rows");
 const pageTitle = document.title;
 
+const calendarTab = document.getElementById("tab-calendar");
+const calendarView = document.getElementById("calendar-view");
+const calendarMonth = document.getElementById("calendar-month");
+const calendarIncome = document.getElementById("calendar-income");
+const calendarExpense = document.getElementById("calendar-expense");
+const calendarDays = document.getElementById("calendar-days");
+const calendarDetails = document.getElementById("calendar-details");
+
 // Вкладки: кнопка и то, что она открывает
 const tabs = [
   { button: mainTab, view: mainView },
   { button: historyTab, view: historyView },
   { button: statsTab, view: statsView },
+  { button: calendarTab, view: calendarView },
 ];
 
 let operations = loadList(STORAGE_KEY);
 let regulars = loadList(REGULAR_KEY).filter((regular) => regular.next);
 let limit = loadLimit();
 let editingId = null;
+let selectedDate = "";
 
 // Читает массив из localStorage; если там пусто или битый JSON, возвращает пустой массив
 function loadList(key) {
@@ -604,15 +620,14 @@ function createButton(text, onClick) {
   return button;
 }
 
+// Знак перед суммой: «+» у дохода, «−» у расхода
+function getSign(type) {
+  return type === "income" ? "+" : "−";
+}
+
 // Создаёт блок суммы: доход зелёный со знаком «+», расход красный со знаком «−»
 function createAmount({ type, amount }) {
-  const isIncome = type === "income";
-  const sign = isIncome ? "+" : "−";
-  return createNode(
-    "div",
-    `operation-amount ${isIncome ? "income" : "expense"}`,
-    sign + formatMoney(amount),
-  );
+  return createNode("div", `operation-amount ${type}`, getSign(type) + formatMoney(amount));
 }
 
 // Создаёт строку списка для одной операции
@@ -997,6 +1012,94 @@ function renderStats() {
   renderPeriods(groupByPeriod(period, unit), unit);
 }
 
+// Сокращает сумму для узкого экрана: 1800 → «1,8к», 2000000 → «2м»
+function formatShort(amount) {
+  const format = (value) => value.toLocaleString("ru-RU", { maximumFractionDigits: 1 });
+
+  if (amount >= 1000000) {
+    return `${format(amount / 1000000)}м`;
+  }
+  if (amount >= 1000) {
+    return `${format(amount / 1000)}к`;
+  }
+  return format(amount);
+}
+
+// Половина клетки календаря: чем больше сумма относительно максимума месяца, тем темнее цвет
+function createDayHalf(type, amount, max) {
+  const half = createNode("span", `day-half day-${type}`);
+  if (!amount) {
+    return half;
+  }
+
+  const { hue, darkest, whiteBelow } = HEAT[type];
+  const lightness = 92 - (92 - darkest) * (amount / max);
+  half.style.background = `hsl(${hue} 65% ${lightness}%)`;
+  half.style.color = lightness < whiteBelow ? "#ffffff" : "#000000";
+  half.append(
+    createNode("span", "amount-full", getSign(type) + formatMoney(amount)),
+    createNode("span", "amount-short", getSign(type) + formatShort(amount)),
+  );
+  return half;
+}
+
+// Создаёт клетку дня: число, доходы и расходы; нажатие показывает операции
+function createCalendarDay({ date, income, expense }, maxima) {
+  const day = createNode("button", "day");
+  day.type = "button";
+  day.classList.toggle("today", date === getToday());
+  day.setAttribute("aria-pressed", String(date === selectedDate));
+  day.append(
+    createNode("span", "day-number", String(Number(date.slice(8)))),
+    createDayHalf("income", income, maxima.income),
+    createDayHalf("expense", expense, maxima.expense),
+  );
+  day.addEventListener("click", () => {
+    selectedDate = date;
+    renderCalendar();
+  });
+  return day;
+}
+
+// Выводит операции выбранного в календаре дня или подсказку
+function renderDayDetails(month) {
+  const isSelected = selectedDate.startsWith(month);
+  const list = operations
+    .filter(({ date }) => isSelected && date === selectedDate)
+    .sort(compareNewestFirst);
+
+  if (list.length) {
+    calendarDetails.replaceChildren(createHistoryDay(selectedDate, list));
+    return;
+  }
+  const hint = isSelected
+    ? `${formatDate(selectedDate)}: операций нет.`
+    : "День не выбран.";
+  calendarDetails.replaceChildren(createNode("p", "empty-message", hint));
+}
+
+// Рисует календарь выбранного месяца с окраской дней по суммам
+function renderCalendar() {
+  const month = calendarMonth.value || getToday().slice(0, 7);
+  const first = parseInputDate(`${month}-01`);
+  const days = Array.from({ length: getMonthLength(first) }, (_, index) => {
+    const date = `${month}-${String(index + 1).padStart(2, "0")}`;
+    return { date, ...calcTotals(operations.filter((operation) => operation.date === date)) };
+  });
+  const maxima = {
+    income: Math.max(...days.map(({ income }) => income)),
+    expense: Math.max(...days.map(({ expense }) => expense)),
+  };
+  // Пустые клетки перед первым числом: неделя начинается с понедельника
+  const blanks = Array.from({ length: (first.getDay() + 6) % 7 }, () => createNode("span", ""));
+  const totals = calcTotals(filterByMonth(operations, month));
+
+  calendarDays.replaceChildren(...blanks, ...days.map((day) => createCalendarDay(day, maxima)));
+  calendarIncome.textContent = formatMoney(totals.income);
+  calendarExpense.textContent = formatMoney(totals.expense);
+  renderDayDetails(month);
+}
+
 // Открывает выбранную вкладку и отмечает её кнопку
 function showTab(selectedTab) {
   tabs.forEach(({ button, view }) => {
@@ -1017,6 +1120,7 @@ function render() {
   renderRegulars();
   renderHistory();
   renderStats();
+  renderCalendar();
 }
 
 // Обрабатывает отправку формы: сохраняет изменения, добавляет операцию или регулярную операцию
@@ -1076,9 +1180,11 @@ window.addEventListener("afterprint", finishPrint);
 statsFrom.addEventListener("input", renderStats);
 statsTo.addEventListener("input", renderStats);
 statsUnit.addEventListener("input", renderStats);
+calendarMonth.addEventListener("input", renderCalendar);
 
 applyTheme(localStorage.getItem(THEME_KEY));
 monthInput.value = getToday().slice(0, 7);
+calendarMonth.value = getToday().slice(0, 7);
 limitInput.value = limit || "";
 resetForm();
 if (applyRegulars()) {

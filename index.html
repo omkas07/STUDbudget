@@ -16,6 +16,7 @@
     <button id="tab-main" type="button" class="button button-secondary" aria-pressed="true">Главная</button>
     <button id="tab-history" type="button" class="button button-secondary" aria-pressed="false">История</button>
     <button id="tab-stats" type="button" class="button button-secondary" aria-pressed="false">Статистика</button>
+    <button id="tab-calendar" type="button" class="button button-secondary" aria-pressed="false">Календарь</button>
   </nav>
 
   <main id="main-view" class="layout">
@@ -346,6 +347,30 @@
       <div id="stats-periods"></div>
     </section>
   </div>
+
+  <section id="calendar-view" class="history card" hidden>
+    <h2>Календарь</h2>
+    <div class="field">
+      <label for="calendar-month">Месяц</label>
+      <input id="calendar-month" type="month">
+    </div>
+    <dl class="totals history-totals">
+      <div class="total">
+        <dt>Доходы за месяц</dt>
+        <dd id="calendar-income" class="income"></dd>
+      </div>
+      <div class="total">
+        <dt>Расходы за месяц</dt>
+        <dd id="calendar-expense" class="expense"></dd>
+      </div>
+    </dl>
+    <p class="empty-message">Чем темнее зелёный, тем больше доход за день; чем темнее красный, тем больше расход. Нажмите на день, чтобы увидеть операции.</p>
+    <div class="calendar calendar-head">
+      <span>Пн</span><span>Вт</span><span>Ср</span><span>Чт</span><span>Пт</span><span>Сб</span><span>Вс</span>
+    </div>
+    <div id="calendar-days" class="calendar"></div>
+    <div id="calendar-details"></div>
+  </section>
 
   <div class="statement">
     <h2>Выписка по операциям</h2>

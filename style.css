@@ -132,6 +132,7 @@ h2 {
 
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   margin-bottom: 16px;
 }
@@ -452,6 +453,85 @@ select {
   min-height: 32px;
   padding: 4px 10px;
   font-size: 0.85rem;
+}
+
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.calendar-head {
+  margin: 12px 0 4px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.day {
+  display: grid;
+  grid-template-rows: auto 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  min-height: 76px;
+  padding: 0;
+  overflow: hidden;
+  background: var(--card-bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.day[aria-pressed="true"] {
+  outline: 3px solid var(--accent);
+}
+
+.day.today .day-number {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: underline;
+}
+
+.day-number {
+  font-size: 0.85rem;
+}
+
+.day-half {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 24px;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.amount-short {
+  display: none;
+}
+
+/* На узком экране в клетках короткие суммы: 1,8к вместо 1 800 ₸ */
+@media (max-width: 799px) {
+  #calendar-view {
+    padding: 8px;
+  }
+
+  .calendar {
+    gap: 2px;
+  }
+
+  .day-half {
+    font-size: 0.65rem;
+  }
+
+  .amount-full {
+    display: none;
+  }
+
+  .amount-short {
+    display: inline;
+  }
 }
 
 .button:disabled {
