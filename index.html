@@ -204,6 +204,21 @@
 
   <section id="history-view" class="history card" hidden>
     <h2>Выписка</h2>
+    <details class="import">
+      <summary>Загрузить выписку из банка</summary>
+      <p class="empty-message">PDF или CSV из банка. Нужен запущенный сервер (run.bat). Текст выписки отправляется поставщику ИИ: номера карт, счетов, ИИН и телефоны заменяются на ***, но имена и названия получателей остаются. Проверьте операции перед добавлением.</p>
+      <input id="import-file" type="file" accept=".pdf,.csv,.txt" aria-label="Файл выписки">
+      <p id="import-status" aria-live="polite"></p>
+      <div id="import-preview" hidden>
+        <ul id="import-list" class="operation-list import-list"></ul>
+        <div class="actions">
+          <button id="import-confirm" type="button" class="button">Добавить отмеченные</button>
+          <button id="import-cancel" type="button" class="button button-secondary">Отмена</button>
+        </div>
+      </div>
+      <button id="import-undo" type="button" class="button button-secondary" hidden>Отменить импорт</button>
+    </details>
+
     <div class="settings">
       <div class="field">
         <label for="history-from">С даты (пусто — с начала)</label>

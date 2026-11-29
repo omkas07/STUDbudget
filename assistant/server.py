@@ -1,5 +1,6 @@
 """Локальный сервер: принимает вопрос и данные из браузера и возвращает ответ агента."""
 
+import base64
 import json
 import sys
 import traceback
@@ -9,12 +10,14 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 import agent
+import statement
 import voice
 
 HOST = "127.0.0.1"
 PORT = 8765
 MAX_BODY = 2_000_000
 MAX_AUDIO = 10_000_000
+MAX_STATEMENT = 14_000_000  # файл до 10 МБ в кодировке base64
 # Страница, открытая двойным щелчком (file://), присылает Origin «null»
 ALLOWED_ORIGIN = "null"
 
@@ -47,7 +50,7 @@ def create_handler(model, transcribe=voice.transcribe, speak=voice.speak):
             self.end_headers()
 
         def do_POST(self):
-            """Направляет запрос: /chat — агенту, /transcribe — в текст, /speak — в голос."""
+            """Направляет запрос: /chat, /transcribe, /speak или /import."""
             # Обычные сайты из интернета не должны тратить ваш ключ
             if self.headers.get("Origin") != ALLOWED_ORIGIN:
                 self.send_json(403, {"error": "Запрос разрешён только из index.html."})
@@ -60,6 +63,8 @@ def create_handler(model, transcribe=voice.transcribe, speak=voice.speak):
                 self.handle_transcribe(content_type)
             elif self.path == "/speak" and content_type == "application/json":
                 self.handle_speak()
+            elif self.path == "/import" and content_type == "application/json":
+                self.handle_import()
             else:
                 self.send_json(404, {"error": "Неизвестный запрос."})
 
@@ -102,6 +107,17 @@ def create_handler(model, transcribe=voice.transcribe, speak=voice.speak):
                 return
             self.run_model(lambda: speak(text))
 
+        def handle_import(self):
+            """Принимает {name, file, categories} и возвращает операции из выписки."""
+            try:
+                request = json.loads(self.read_body(MAX_STATEMENT))
+                name, categories = str(request["name"]), dict(request["categories"])
+                content = base64.b64decode(request["file"], validate=True)
+            except (ValueError, KeyError, TypeError):
+                self.send_json(400, {"error": "Не удалось прочитать файл (не больше 10 МБ)."})
+                return
+            self.run_model(lambda: statement.import_statement(model, name, content, categories))
+
         def run_model(self, action):
             """Выполняет обращение к модели и отправляет результат или текст ошибки."""
             try:
@@ -113,7 +129,7 @@ def create_handler(model, transcribe=voice.transcribe, speak=voice.speak):
             except Exception as error:  # сервер не должен падать из-за ошибки провайдера
                 traceback.print_exc()
                 message = f"{type(error).__name__}: {error}"[:300]
-                self.send_json(502, {"error": f"модель не ответила. {message}"})
+                self.send_json(502, {"error": f"не получилось выполнить запрос. {message}"})
 
     return Handler
 

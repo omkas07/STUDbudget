@@ -127,6 +127,13 @@ const statementExpense = document.getElementById("statement-expense");
 const statementClosing = document.getElementById("statement-closing");
 const statementRows = document.getElementById("statement-rows");
 const pageTitle = document.title;
+const importFile = document.getElementById("import-file");
+const importStatus = document.getElementById("import-status");
+const importPreview = document.getElementById("import-preview");
+const importList = document.getElementById("import-list");
+const importConfirm = document.getElementById("import-confirm");
+const importCancel = document.getElementById("import-cancel");
+const importUndo = document.getElementById("import-undo");
 
 const calendarTab = document.getElementById("tab-calendar");
 const calendarView = document.getElementById("calendar-view");
@@ -165,6 +172,8 @@ let editingId = null;
 let selectedDate = "";
 let chatHistory = [];
 let recorder = null;
+let foundOperations = [];
+let importedIds = [];
 let shouldSendRecording = false;
 
 // Читает массив из localStorage; если там пусто или битый JSON, возвращает пустой массив
@@ -1197,26 +1206,158 @@ function showAddedOperation(operation, id) {
   scrollChat();
 }
 
-// Добавляет в бюджет операции от ассистента, проверяя каждую так же, как ввод из формы
-function applyAssistantOperations(list) {
-  list.forEach(({ type, amount, category, customName, date, note }) => {
-    const operation = {
-      type,
-      amount: parseAmount(String(amount)),
-      category,
-      customName: String(customName || ""),
-      date: String(date),
-      note: String(note || ""),
-    };
-    const isValid =
-      operation.amount > 0 &&
-      Boolean(CATEGORIES[type]?.includes(category)) &&
-      /^\d{4}-\d{2}-\d{2}$/.test(operation.date);
+// Проверяет операцию от сервера так же, как ввод из формы; неправильную заменяет на null
+function parseServerOperation({ type, amount, category, customName, date, note }) {
+  const operation = {
+    type,
+    amount: parseAmount(String(amount)),
+    category,
+    customName: String(customName || ""),
+    date: String(date),
+    note: String(note || ""),
+  };
+  const isValid =
+    operation.amount > 0 &&
+    Boolean(CATEGORIES[type]?.includes(category)) &&
+    /^\d{4}-\d{2}-\d{2}$/.test(operation.date);
 
-    if (isValid) {
-      showAddedOperation(operation, addOperation(operation));
-    }
+  return isValid ? operation : null;
+}
+
+// Добавляет в бюджет операции, которые записал ассистент
+function applyAssistantOperations(list) {
+  list
+    .map(parseServerOperation)
+    .filter(Boolean)
+    .forEach((operation) => showAddedOperation(operation, addOperation(operation)));
+}
+
+// Помечает операции из выписки, которые уже есть в бюджете (та же дата, тип и сумма)
+function markDuplicates(found) {
+  const getKey = ({ date, type, amount }) => `${date}|${type}|${amount}`;
+  const existing = new Map();
+  operations.forEach((operation) => {
+    existing.set(getKey(operation), (existing.get(getKey(operation)) || 0) + 1);
   });
+
+  return found.map((operation) => {
+    const left = existing.get(getKey(operation)) || 0;
+    if (left) {
+      existing.set(getKey(operation), left - 1);
+    }
+    return { ...operation, isDuplicate: left > 0 };
+  });
+}
+
+// Создаёт строку предпросмотра с флажком; повторы по умолчанию не отмечены
+function createImportRow(operation) {
+  const checkbox = document.createElement("input");
+  checkbox.type = "checkbox";
+  checkbox.checked = !operation.isDuplicate;
+
+  const details = [formatDate(operation.date), operation.isDuplicate ? "уже есть в бюджете" : ""];
+  const info = createNode("div", "operation-info");
+  info.append(
+    createNode("div", "operation-category", operation.category),
+    createNode("div", "operation-date", details.filter(Boolean).join(" · ")),
+    createNode("div", "operation-note", operation.note),
+  );
+
+  const row = createNode("label", "import-row");
+  row.append(checkbox, info, createAmount(operation));
+  const item = document.createElement("li");
+  item.append(row);
+  return item;
+}
+
+// Убирает предпросмотр и забывает найденные операции
+function closeImportPreview() {
+  foundOperations = [];
+  importList.replaceChildren();
+  importPreview.hidden = true;
+}
+
+// Показывает найденные в выписке операции и их суммы для сверки с банком
+function showImportPreview(found, skipped) {
+  foundOperations = markDuplicates(found);
+  const { income, expense } = calcTotals(foundOperations);
+  const duplicates = foundOperations.filter(({ isDuplicate }) => isDuplicate).length;
+
+  importStatus.textContent =
+    `Найдено операций: ${found.length}. Поступления ${formatMoney(income)}, ` +
+    `списания ${formatMoney(expense)}. Уже есть в бюджете: ${duplicates}. ` +
+    `Не удалось разобрать: ${skipped}.`;
+  importList.replaceChildren(...foundOperations.map(createImportRow));
+  importPreview.hidden = found.length === 0;
+}
+
+// Читает файл в виде строки base64, чтобы отправить его в JSON
+function readAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.addEventListener("load", () => resolve(reader.result.split(",")[1]));
+    reader.addEventListener("error", () => reject(new Error("не удалось прочитать файл")));
+    reader.readAsDataURL(file);
+  });
+}
+
+// Отправляет выбранную выписку на разбор и показывает результат
+async function handleImportFile() {
+  const [file] = importFile.files;
+  if (!file) {
+    return;
+  }
+
+  closeImportPreview();
+  importUndo.hidden = true;
+  importFile.disabled = true;
+  importStatus.textContent = "Разбираю выписку, это может занять минуту…";
+
+  try {
+    const body = JSON.stringify({
+      name: file.name,
+      file: await readAsBase64(file),
+      categories: CATEGORIES,
+    });
+    const response = await requestAssistant("/import", "application/json", body);
+    const { operations: found, skipped } = await response.json();
+    showImportPreview(found.map(parseServerOperation).filter(Boolean), skipped);
+  } catch (error) {
+    importStatus.textContent = describeError(error);
+  }
+  importFile.disabled = false;
+  importFile.value = "";
+}
+
+// Добавляет в бюджет отмеченные операции из выписки одним действием
+function confirmImport() {
+  const checked = [...importList.querySelectorAll("input")].map((input) => input.checked);
+  importedIds = [];
+
+  foundOperations
+    .filter((operation, index) => checked[index])
+    .forEach(({ isDuplicate, ...operation }) => {
+      const id = createId();
+      operations.push({ id, ...operation });
+      importedIds.push(id);
+    });
+
+  updateData();
+  closeImportPreview();
+  importUndo.hidden = importedIds.length === 0;
+  importStatus.textContent = `Добавлено операций: ${importedIds.length}.`;
+}
+
+// Отменяет импорт: удаляет только что добавленные из выписки операции
+function undoImport() {
+  if (importedIds.includes(editingId)) {
+    resetForm();
+  }
+  operations = operations.filter(({ id }) => !importedIds.includes(id));
+  importedIds = [];
+  updateData();
+  importUndo.hidden = true;
+  importStatus.textContent = "Импорт отменён.";
 }
 
 // Озвучивает ответ: добавляет в сообщение голосовую запись и проигрывает её
@@ -1432,6 +1573,13 @@ historyFrom.addEventListener("input", renderHistory);
 historyTo.addEventListener("input", renderHistory);
 historyType.addEventListener("input", renderHistory);
 downloadButton.addEventListener("click", downloadStatement);
+importFile.addEventListener("change", handleImportFile);
+importConfirm.addEventListener("click", confirmImport);
+importCancel.addEventListener("click", () => {
+  closeImportPreview();
+  importStatus.textContent = "";
+});
+importUndo.addEventListener("click", undoImport);
 window.addEventListener("afterprint", finishPrint);
 statsFrom.addEventListener("input", renderStats);
 statsTo.addEventListener("input", renderStats);
