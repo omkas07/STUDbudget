@@ -15,8 +15,18 @@ HOST = "127.0.0.1"
 PORT = 8765
 MAX_BODY = 2_000_000
 MAX_AUDIO = 10_000_000
-# Страница, открытая двойным щелчком (file://), присылает Origin «null»
-ALLOWED_ORIGIN = "null"
+# Страница с этого сервера присылает свой адрес; открытая двойным щелчком (file://) — «null»
+ALLOWED_ORIGINS = {f"http://{HOST}:{PORT}", f"http://localhost:{PORT}", "null"}
+# Файлы приложения, которые сервер отдаёт браузеру: так разрешение на микрофон запоминается
+APP_DIR = Path(__file__).resolve().parent.parent
+STATIC_FILES = {
+    "/": ("index.html", "text/html; charset=utf-8"),
+    "/index.html": ("index.html", "text/html; charset=utf-8"),
+    "/style.css": ("style.css", "text/css; charset=utf-8"),
+    "/script.js": ("script.js", "text/javascript; charset=utf-8"),
+    "/auth.js": ("auth.js", "text/javascript; charset=utf-8"),
+    "/i18n.js": ("i18n.js", "text/javascript; charset=utf-8"),
+}
 
 
 def create_handler(model, transcribe=voice.transcribe, speak=voice.speak):
@@ -28,7 +38,7 @@ def create_handler(model, transcribe=voice.transcribe, speak=voice.speak):
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
-            self.send_header("Access-Control-Allow-Origin", ALLOWED_ORIGIN)
+            self.send_cors()
             self.end_headers()
             self.wfile.write(body)
 
@@ -37,10 +47,31 @@ def create_handler(model, transcribe=voice.transcribe, speak=voice.speak):
             body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             self.send_body(status, "application/json; charset=utf-8", body)
 
+        def send_cors(self):
+            """Разрешает ответ только страницам приложения."""
+            origin = self.headers.get("Origin")
+            if origin in ALLOWED_ORIGINS:
+                self.send_header("Access-Control-Allow-Origin", origin)
+
+        def do_GET(self):
+            """Отдаёт страницу приложения: index.html, style.css и script.js."""
+            entry = STATIC_FILES.get(self.path.split("?")[0])
+            if not entry:
+                self.send_json(404, {"error": "Не найдено."})
+                return
+            name, content_type = entry
+            body = (APP_DIR / name).read_bytes()
+            self.send_response(200)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-cache")
+            self.end_headers()
+            self.wfile.write(body)
+
         def do_OPTIONS(self):
             """Отвечает на предварительную проверку браузера (CORS)."""
             self.send_response(204)
-            self.send_header("Access-Control-Allow-Origin", ALLOWED_ORIGIN)
+            self.send_cors()
             self.send_header("Access-Control-Allow-Methods", "POST")
             self.send_header("Access-Control-Allow-Headers", "Content-Type")
             self.send_header("Access-Control-Allow-Private-Network", "true")
@@ -49,7 +80,7 @@ def create_handler(model, transcribe=voice.transcribe, speak=voice.speak):
         def do_POST(self):
             """Направляет запрос: /chat — агенту, /transcribe — в текст, /speak — в голос."""
             # Обычные сайты из интернета не должны тратить ваш ключ
-            if self.headers.get("Origin") != ALLOWED_ORIGIN:
+            if self.headers.get("Origin") not in ALLOWED_ORIGINS:
                 self.send_json(403, {"error": "Запрос разрешён только из index.html."})
                 return
 
@@ -129,7 +160,7 @@ def main():
         sys.exit(f"Не удалось создать модель: {error}\nПроверьте файл assistant/.env (см. .env.example).")
 
     server = ThreadingHTTPServer((HOST, PORT), create_handler(model))
-    print(f"Ассистент запущен: http://{HOST}:{PORT}. Откройте index.html. Остановить: Ctrl+C.")
+    print(f"Ассистент запущен. Откройте в браузере http://{HOST}:{PORT}/ . Остановить: Ctrl+C.")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
