@@ -107,6 +107,15 @@ const historyExpense = document.getElementById("history-expense");
 const historyClosing = document.getElementById("history-closing");
 const historyEmpty = document.getElementById("history-empty");
 const historyDays = document.getElementById("history-days");
+const downloadButton = document.getElementById("download-button");
+const statementPeriod = document.getElementById("statement-period");
+const statementInfo = document.getElementById("statement-info");
+const statementOpening = document.getElementById("statement-opening");
+const statementIncome = document.getElementById("statement-income");
+const statementExpense = document.getElementById("statement-expense");
+const statementClosing = document.getElementById("statement-closing");
+const statementRows = document.getElementById("statement-rows");
+const pageTitle = document.title;
 
 // Вкладки: кнопка и то, что она открывает
 const tabs = [
@@ -765,8 +774,8 @@ function createHistoryDay(date, dayOperations) {
   return day;
 }
 
-// Выводит выписку за выбранный период: остатки, обороты и операции по дням
-function renderHistory() {
+// Собирает данные выписки по выбранному периоду и фильтру
+function getStatement() {
   const from = historyFrom.value;
   const to = historyTo.value;
   const isWrongPeriod = from !== "" && to !== "" && from > to;
@@ -774,15 +783,32 @@ function renderHistory() {
   const earlier = from && !isWrongPeriod ? operations.filter(({ date }) => date < from) : [];
   const opening = calcTotals(earlier).balance;
   const totals = calcTotals(period);
-
-  historyOpening.textContent = formatMoney(opening);
-  historyIncome.textContent = formatMoney(totals.income);
-  historyExpense.textContent = formatMoney(totals.expense);
-  historyClosing.textContent = formatMoney(roundMoney(opening + totals.balance));
-
   const shown = period
     .filter(({ type }) => !historyType.value || type === historyType.value)
     .sort(compareNewestFirst);
+
+  return {
+    from,
+    to,
+    isWrongPeriod,
+    shown,
+    opening,
+    income: totals.income,
+    expense: totals.expense,
+    closing: roundMoney(opening + totals.balance),
+  };
+}
+
+// Выводит выписку за выбранный период: остатки, обороты и операции по дням
+function renderHistory() {
+  const { isWrongPeriod, shown, opening, income, expense, closing } = getStatement();
+
+  historyOpening.textContent = formatMoney(opening);
+  historyIncome.textContent = formatMoney(income);
+  historyExpense.textContent = formatMoney(expense);
+  historyClosing.textContent = formatMoney(closing);
+  downloadButton.disabled = shown.length === 0;
+
   const dates = [...new Set(shown.map(({ date }) => date))];
   historyDays.replaceChildren(
     ...dates.map((date) => createHistoryDay(date, shown.filter((item) => item.date === date))),
@@ -792,6 +818,47 @@ function renderHistory() {
   historyEmpty.textContent = isWrongPeriod
     ? "Начальная дата позже конечной."
     : "За выбранный период операций нет.";
+}
+
+// Создаёт строку таблицы печатной выписки
+function createStatementRow(operation) {
+  const amount = document.createElement("td");
+  amount.append(createAmount(operation));
+
+  const row = document.createElement("tr");
+  row.append(
+    createNode("td", "", formatDate(operation.date)),
+    createNode("td", "", operation.category),
+    createNode("td", "", operation.note),
+    amount,
+  );
+  return row;
+}
+
+// Заполняет печатную выписку и открывает окно печати, где выбирают «Сохранить как PDF»
+function downloadStatement() {
+  const { from, to, shown, opening, income, expense, closing } = getStatement();
+  const start = from ? `с ${formatDate(from)}` : "с начала учёта";
+  const end = to ? `по ${formatDate(to)}` : "по последнюю операцию";
+
+  statementPeriod.textContent = `Период: ${start} ${end}`;
+  statementInfo.textContent = `Сформирована ${formatDate(getToday())}. Показаны: ${historyType.selectedOptions[0].textContent.toLowerCase()}.`;
+  statementOpening.textContent = formatMoney(opening);
+  statementIncome.textContent = formatMoney(income);
+  statementExpense.textContent = formatMoney(expense);
+  statementClosing.textContent = formatMoney(closing);
+  statementRows.replaceChildren(...shown.map(createStatementRow));
+
+  // Заголовок страницы браузер предлагает как имя PDF-файла
+  document.title = `Выписка ${formatDate(getToday())}`;
+  document.body.classList.add("print-statement");
+  window.print();
+}
+
+// Возвращает обычный вид страницы после закрытия окна печати
+function finishPrint() {
+  document.title = pageTitle;
+  document.body.classList.remove("print-statement");
 }
 
 // Возвращает ключ периода для даты: сам день, понедельник её недели или месяц
@@ -986,6 +1053,8 @@ tabs.forEach(({ button }) => button.addEventListener("click", () => showTab(butt
 historyFrom.addEventListener("input", renderHistory);
 historyTo.addEventListener("input", renderHistory);
 historyType.addEventListener("input", renderHistory);
+downloadButton.addEventListener("click", downloadStatement);
+window.addEventListener("afterprint", finishPrint);
 statsFrom.addEventListener("input", renderStats);
 statsTo.addEventListener("input", renderStats);
 statsUnit.addEventListener("input", renderStats);

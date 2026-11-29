@@ -454,6 +454,75 @@ select {
   font-size: 0.85rem;
 }
 
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Выписка видна только при печати */
+.statement {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 15mm;
+  }
+
+  :root.dark {
+    color-scheme: light;
+  }
+
+  body.print-statement {
+    padding: 0;
+    background: #ffffff;
+    color: #000000;
+  }
+
+  body.print-statement > * {
+    display: none;
+  }
+
+  body.print-statement > .statement {
+    display: block;
+  }
+
+  .statement p {
+    margin: 4px 0;
+  }
+
+  .statement table {
+    width: 100%;
+    margin: 12px 0;
+    border-collapse: collapse;
+  }
+
+  .statement th,
+  .statement td {
+    padding: 4px 8px;
+    border: 1px solid #999999;
+    text-align: left;
+    vertical-align: top;
+  }
+
+  .statement tr {
+    break-inside: avoid;
+  }
+
+  .statement td:last-child {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .statement .income {
+    color: #15803d;
+  }
+
+  .statement .expense {
+    color: #c62828;
+  }
+}
+
 @media (min-width: 800px) {
   .layout {
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);

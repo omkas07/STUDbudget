@@ -236,6 +236,11 @@
       </div>
     </dl>
 
+    <div class="actions">
+      <button id="download-button" type="button" class="button">Скачать выписку (PDF)</button>
+    </div>
+    <p class="empty-message">Откроется окно печати: выберите в нём «Сохранить как PDF».</p>
+
     <p id="history-empty" class="empty-message" hidden></p>
     <div id="history-days"></div>
   </section>
@@ -336,6 +341,33 @@
       <p id="stats-empty" class="empty-message" hidden></p>
       <div id="stats-periods"></div>
     </section>
+  </div>
+
+  <div class="statement">
+    <h2>Выписка по операциям</h2>
+    <p>Бюджет студента</p>
+    <p id="statement-period"></p>
+    <p id="statement-info"></p>
+    <table>
+      <tbody>
+        <tr><th scope="row">Остаток на начало</th><td id="statement-opening"></td></tr>
+        <tr><th scope="row">Поступления</th><td id="statement-income"></td></tr>
+        <tr><th scope="row">Списания</th><td id="statement-expense"></td></tr>
+        <tr><th scope="row">Остаток на конец</th><td id="statement-closing"></td></tr>
+      </tbody>
+    </table>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Дата</th>
+          <th scope="col">Категория</th>
+          <th scope="col">Комментарий</th>
+          <th scope="col">Сумма</th>
+        </tr>
+      </thead>
+      <tbody id="statement-rows"></tbody>
+    </table>
+    <p>Сформировано приложением «Бюджет студента» по данным, введённым пользователем. Не является банковским документом.</p>
   </div>
 
   <script src="script.js"></script>
