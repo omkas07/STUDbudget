@@ -1211,7 +1211,7 @@ async function askAssistant(question) {
     );
     reply.textContent = result.answer;
     chatHistory = [...messages, { role: "assistant", text: result.answer }];
-    applyAssistantOperations(result.added);
+    applyAssistantOperations(result.added || []);
   } catch (error) {
     reply.textContent = describeError(error);
   }
