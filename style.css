@@ -534,6 +534,36 @@ select {
   }
 }
 
+.chat-log {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 12px 0;
+}
+
+.chat-message {
+  max-width: 85%;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  white-space: pre-wrap;
+}
+
+.chat-user {
+  justify-self: end;
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+
+.chat-assistant {
+  justify-self: start;
+}
+
+#chat-suggestions {
+  margin-bottom: 12px;
+}
+
 .button:disabled {
   opacity: 0.5;
   cursor: default;

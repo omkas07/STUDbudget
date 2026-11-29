@@ -4,6 +4,8 @@ const STORAGE_KEY = "budget_umirzakov";
 const LIMIT_KEY = "limit_umirzakov";
 const THEME_KEY = "theme_umirzakov";
 const REGULAR_KEY = "regular_umirzakov";
+// Адрес локального сервера ассистента из папки assistant
+const ASSISTANT_URL = "http://127.0.0.1:8765/chat";
 
 const CATEGORIES = {
   income: ["Стипендия", "Подработка", "Помощь семьи", "Другое"],
@@ -133,12 +135,21 @@ const calendarExpense = document.getElementById("calendar-expense");
 const calendarDays = document.getElementById("calendar-days");
 const calendarDetails = document.getElementById("calendar-details");
 
+const assistantTab = document.getElementById("tab-assistant");
+const assistantView = document.getElementById("assistant-view");
+const chatLog = document.getElementById("chat-log");
+const chatSuggestions = document.getElementById("chat-suggestions");
+const chatForm = document.getElementById("chat-form");
+const chatInput = document.getElementById("chat-input");
+const chatButton = document.getElementById("chat-button");
+
 // Вкладки: кнопка и то, что она открывает
 const tabs = [
   { button: mainTab, view: mainView },
   { button: historyTab, view: historyView },
   { button: statsTab, view: statsView },
   { button: calendarTab, view: calendarView },
+  { button: assistantTab, view: assistantView },
 ];
 
 let operations = loadList(STORAGE_KEY);
@@ -146,6 +157,7 @@ let regulars = loadList(REGULAR_KEY).filter((regular) => regular.next);
 let limit = loadLimit();
 let editingId = null;
 let selectedDate = "";
+let chatHistory = [];
 
 // Читает массив из localStorage; если там пусто или битый JSON, возвращает пустой массив
 function loadList(key) {
@@ -1100,6 +1112,58 @@ function renderCalendar() {
   renderDayDetails(month);
 }
 
+// Добавляет сообщение в окно чата; текст выводится без разбора HTML
+function addChatMessage(role, text) {
+  const message = createNode("div", `chat-message chat-${role}`, text);
+  chatLog.append(message);
+  message.scrollIntoView({ block: "nearest" });
+  return message;
+}
+
+// Отправляет переписку и данные бюджета серверу ассистента и показывает ответ
+async function askAssistant(question) {
+  if (!question || chatButton.disabled) {
+    return;
+  }
+
+  addChatMessage("user", question);
+  const reply = addChatMessage("assistant", "Думаю…");
+  const messages = [...chatHistory, { role: "user", text: question }];
+  const data = { today: getToday(), operations, limit, regulars };
+  chatButton.disabled = true;
+
+  try {
+    const response = await fetch(ASSISTANT_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages, data }),
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      throw new Error(result.error);
+    }
+    reply.textContent = result.answer;
+    chatHistory = [...messages, { role: "assistant", text: result.answer }];
+  } catch (error) {
+    // TypeError означает, что до сервера не удалось достучаться
+    reply.textContent =
+      error instanceof TypeError
+        ? "Сервер ассистента не запущен. Как запустить, написано в README.md."
+        : `Ошибка: ${error.message}`;
+  }
+  chatButton.disabled = false;
+}
+
+// Отправляет вопрос из поля ввода
+function handleChatSubmit(event) {
+  event.preventDefault();
+  const question = chatInput.value.trim();
+  if (!chatButton.disabled) {
+    chatInput.value = "";
+    askAssistant(question);
+  }
+}
+
 // Открывает выбранную вкладку и отмечает её кнопку
 function showTab(selectedTab) {
   tabs.forEach(({ button, view }) => {
@@ -1181,6 +1245,10 @@ statsFrom.addEventListener("input", renderStats);
 statsTo.addEventListener("input", renderStats);
 statsUnit.addEventListener("input", renderStats);
 calendarMonth.addEventListener("input", renderCalendar);
+chatForm.addEventListener("submit", handleChatSubmit);
+chatSuggestions.querySelectorAll("button").forEach((button) => {
+  button.addEventListener("click", () => askAssistant(button.textContent));
+});
 
 applyTheme(localStorage.getItem(THEME_KEY));
 monthInput.value = getToday().slice(0, 7);

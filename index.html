@@ -17,6 +17,7 @@
     <button id="tab-history" type="button" class="button button-secondary" aria-pressed="false">История</button>
     <button id="tab-stats" type="button" class="button button-secondary" aria-pressed="false">Статистика</button>
     <button id="tab-calendar" type="button" class="button button-secondary" aria-pressed="false">Календарь</button>
+    <button id="tab-assistant" type="button" class="button button-secondary" aria-pressed="false">ИИ-ассистент</button>
   </nav>
 
   <main id="main-view" class="layout">
@@ -370,6 +371,26 @@
     </div>
     <div id="calendar-days" class="calendar"></div>
     <div id="calendar-details"></div>
+  </section>
+
+  <section id="assistant-view" class="history card" hidden>
+    <h2>ИИ-ассистент</h2>
+    <p class="empty-message">Отвечает по вашим доходам, расходам и статистике и предлагает, где сэкономить. Нужен запущенный сервер из папки assistant. Данные для ответа отправляются поставщику ИИ.</p>
+    <div id="chat-log" class="chat-log" aria-live="polite"></div>
+    <div id="chat-suggestions" class="actions">
+      <button type="button" class="button button-secondary">Где я могу сэкономить?</button>
+      <button type="button" class="button button-secondary">Как дела с бюджетом в этом месяце?</button>
+      <button type="button" class="button button-secondary">Сравни расходы с прошлым месяцем</button>
+    </div>
+    <form id="chat-form" class="form" novalidate>
+      <div class="field">
+        <label for="chat-input">Ваш вопрос</label>
+        <input id="chat-input" type="text" maxlength="500" autocomplete="off" placeholder="Например, сколько уходит на такси?">
+      </div>
+      <div class="actions">
+        <button id="chat-button" type="submit" class="button">Спросить</button>
+      </div>
+    </form>
   </section>
 
   <div class="statement">
