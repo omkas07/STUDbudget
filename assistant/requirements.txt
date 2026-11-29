@@ -3,4 +3,5 @@ langchain>=1.0
 langchain-openai>=1.0
 langchain-anthropic>=1.0
 python-dotenv>=1.0
+pypdf>=5.0
 # Для другого провайдера добавьте, например: langchain-google-genai

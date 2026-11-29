@@ -1322,6 +1322,14 @@ input::placeholder {
   margin: 2px 0 4px;
 }
 
+.chat-message img {
+  display: block;
+  max-width: 100%;
+  max-height: 260px;
+  margin: 2px 0 4px;
+  border-radius: 8px;
+}
+
 .chat-message .button {
   min-height: 30px;
   margin-top: 6px;
@@ -2821,4 +2829,116 @@ body.signed-in > .auth-screen {
 .auth-main > .lang-switch {
   align-self: flex-end;
   margin-bottom: 18px;
+}
+
+/* ===== Импорт банковской выписки (вкладка «История») ===== */
+.import {
+  margin-bottom: 18px;
+  padding: 14px 18px;
+  background: var(--tile-blue);
+  border-radius: var(--radius-lg);
+  transition: box-shadow 0.3s;
+}
+
+.import:hover {
+  box-shadow: var(--glow);
+}
+
+.import summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  cursor: pointer;
+  list-style: none;
+}
+
+.import summary::-webkit-details-marker {
+  display: none;
+}
+
+.import summary::before {
+  content: "⬆";
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  background: var(--card-bg);
+  color: var(--tile-blue-ink);
+  border-radius: 10px;
+}
+
+.import[open] summary {
+  margin-bottom: 10px;
+}
+
+.import > .empty-message {
+  margin-bottom: 10px;
+  font-size: 0.8rem;
+}
+
+.import input[type="file"] {
+  min-height: 46px;
+  padding: 8px;
+  background: var(--card-bg);
+  cursor: pointer;
+}
+
+.import input[type="file"]::file-selector-button {
+  margin-right: 12px;
+  padding: 6px 14px;
+  background: var(--accent);
+  color: var(--accent-text);
+  border: none;
+  border-radius: 999px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+#import-status:not(:empty) {
+  margin: 10px 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.import-list {
+  max-height: 50vh;
+  margin-bottom: 12px;
+  padding: 4px 10px;
+  overflow-y: auto;
+  background: var(--card-bg);
+  border-radius: var(--radius-md);
+}
+
+.import-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.import-list li:last-child .import-row {
+  border-bottom: none;
+}
+
+.import-row input {
+  flex: none;
+  width: 18px;
+  min-height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+.import-row .operation-info {
+  flex: 1;
+  min-width: 0;
+}
+
+/* кнопка фото чека в маленьком чате */
+.chat-popup #photo-button {
+  width: 44px;
+  height: 44px;
 }

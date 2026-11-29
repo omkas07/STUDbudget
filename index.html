@@ -300,6 +300,21 @@
 
   <section id="history-view" class="history card" hidden>
     <h2>Выписка</h2>
+    <details class="import">
+      <summary>Загрузить выписку из банка</summary>
+      <p class="empty-message">PDF или CSV из банка. Разбирается программой на вашем компьютере, без ИИ: файл никуда не отправляется. Нужен запущенный сервер (run.bat). Проверьте операции и категории перед добавлением.</p>
+      <input id="import-file" type="file" accept=".pdf,.csv,.txt" aria-label="Файл выписки">
+      <p id="import-status" aria-live="polite"></p>
+      <div id="import-preview" hidden>
+        <ul id="import-list" class="operation-list import-list"></ul>
+        <div class="actions">
+          <button id="import-confirm" type="button" class="button">Добавить отмеченные</button>
+          <button id="import-cancel" type="button" class="button button-secondary">Отмена</button>
+        </div>
+      </div>
+      <button id="import-undo" type="button" class="button button-secondary" hidden>Отменить импорт</button>
+    </details>
+
     <div class="settings">
       <div class="field">
         <label for="history-from">С даты (пусто — с начала)</label>
@@ -519,7 +534,7 @@
         </div>
         <button type="button" class="icon-button popup-close" data-close="assistant" aria-label="Закрыть"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       </header>
-      <p class="chat-note">Нужен запущенный сервер (run.bat). Данные и голос отправляются поставщику ИИ.</p>
+      <p class="chat-note">Можно отправить фото чека (📷) — расход запишется сам. Нужен запущенный сервер (run.bat). Данные, голос и фото отправляются поставщику ИИ.</p>
       <div id="chat-log" class="chat-log" aria-live="polite" data-empty="Привет! Я помогу разобраться с бюджетом 👋"></div>
       <div id="chat-suggestions" class="chat-suggestions">
       <button type="button" class="button button-secondary">Где я могу сэкономить?</button>
@@ -528,6 +543,8 @@
       </div>
       <form id="chat-form" class="chat-bar" novalidate>
       <input id="chat-input" type="text" maxlength="500" autocomplete="off" placeholder="Сообщение" aria-label="Сообщение">
+      <input id="photo-input" type="file" accept="image/*" hidden>
+      <button id="photo-button" type="button" class="button button-secondary round-button" aria-label="Отправить фото чека">📷</button>
       <button id="chat-button" type="submit" class="button round-button" aria-label="Отправить" hidden>➤</button>
       <button id="voice-button" type="button" class="button round-button" aria-label="Записать голосовое сообщение">🎤</button>
       </form>

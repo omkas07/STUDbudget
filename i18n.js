@@ -285,10 +285,42 @@ const DICTIONARY = {
     "Бюджет туралы сұраңыз немесе «таксиге 500 жұмсадым» деңіз",
     "Ask about your budget or say “spent 500 on a taxi”",
   ],
-  "Нужен запущенный сервер (run.bat). Данные и голос отправляются поставщику ИИ.": [
-    "Іске қосылған сервер қажет (run.bat). Деректер мен дауыс ЖИ провайдеріне жіберіледі.",
-    "Needs the running server (run.bat). Data and voice are sent to the AI provider.",
+  "Можно отправить фото чека (📷) — расход запишется сам. Нужен запущенный сервер (run.bat). Данные, голос и фото отправляются поставщику ИИ.": [
+    "Чектің фотосын жіберуге болады (📷) — шығыс өзі жазылады. Іске қосылған сервер қажет (run.bat). Деректер, дауыс және фото ЖИ провайдеріне жіберіледі.",
+    "You can send a photo of a receipt (📷) — the expense is logged automatically. Needs the running server (run.bat). Data, voice and photos are sent to the AI provider.",
   ],
+
+  // --- фото чека ---
+  "Отправить фото чека": ["Чектің фотосын жіберу", "Send a receipt photo"],
+  "Фото чека": ["Чек фотосы", "Receipt photo"],
+  "Читаю чек…": ["Чекті оқып жатырмын…", "Reading the receipt…"],
+  "Прочитал чек.": ["Чекті оқыдым.", "Receipt read."],
+  "Не удалось открыть картинку. Подойдут JPG и PNG.": ["Суретті ашу мүмкін болмады. JPG және PNG жарайды.", "Couldn't open the image. JPG and PNG work."],
+  "Не смог прочитать сумму. Сфотографируйте чек целиком при хорошем свете или напишите сумму текстом.": [
+    "Соманы оқи алмадым. Чекті жарық жерде толық суретке түсіріңіз немесе соманы мәтінмен жазыңыз.",
+    "Couldn't read the amount. Photograph the whole receipt in good light or type the amount.",
+  ],
+  "Похоже, это уже записано: {summary}": ["Бұл бұрын жазылған сияқты: {summary}", "Looks like this is already saved: {summary}"],
+  "Добавить всё равно": ["Бәрібір қосу", "Add anyway"],
+
+  // --- импорт выписки ---
+  "Загрузить выписку из банка": ["Банк үзінді көшірмесін жүктеу", "Upload a bank statement"],
+  "PDF или CSV из банка. Разбирается программой на вашем компьютере, без ИИ: файл никуда не отправляется. Нужен запущенный сервер (run.bat). Проверьте операции и категории перед добавлением.": [
+    "Банктен алынған PDF немесе CSV. Файлды ЖИ-сіз, компьютеріңіздегі бағдарлама талдайды: ол ешқайда жіберілмейді. Іске қосылған сервер қажет (run.bat). Қоспас бұрын операциялар мен санаттарды тексеріңіз.",
+    "A PDF or CSV from your bank. It's parsed by a program on your computer, without AI: the file isn't sent anywhere. Needs the running server (run.bat). Check the transactions and categories before adding.",
+  ],
+  "Файл выписки": ["Үзінді көшірме файлы", "Statement file"],
+  "Добавить отмеченные": ["Белгіленгендерді қосу", "Add selected"],
+  "Отменить импорт": ["Импортты болдырмау", "Undo import"],
+  "уже есть в бюджете": ["бюджетте бар", "already in the budget"],
+  "Разбираю выписку…": ["Үзінді көшірмені талдап жатырмын…", "Parsing the statement…"],
+  "не удалось прочитать файл": ["файлды оқу мүмкін болмады", "couldn't read the file"],
+  "Найдено операций: {found}. Поступления {income}, списания {expense}. Уже есть в бюджете: {duplicates}. Не удалось разобрать: {skipped}.": [
+    "Табылған операциялар: {found}. Түсімдер {income}, шығындар {expense}. Бюджетте бар: {duplicates}. Талданбады: {skipped}.",
+    "Transactions found: {found}. In {income}, out {expense}. Already in the budget: {duplicates}. Couldn't parse: {skipped}.",
+  ],
+  "Добавлено операций: {n}.": ["Қосылған операциялар: {n}.", "Transactions added: {n}."],
+  "Импорт отменён.": ["Импорт болдырылмады.", "Import undone."],
   "Привет! Я помогу разобраться с бюджетом 👋": ["Сәлем! Бюджетіңізді реттеуге көмектесемін 👋", "Hi! I'll help you sort out your budget 👋"],
   "Где я могу сэкономить?": ["Қайда үнемдей аламын?", "Where can I save money?"],
   "Как дела с бюджетом в этом месяце?": ["Осы айда бюджетім қалай?", "How is my budget this month?"],

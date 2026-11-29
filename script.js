@@ -9,6 +9,7 @@ const REGULAR_KEY = `regular_umirzakov${USER_SUFFIX}`;
 // Адрес локального сервера ассистента из папки assistant
 const ASSISTANT_URL = "http://127.0.0.1:8765";
 const MAX_RECORDING_MS = 60000;
+const MAX_PHOTO_SIDE = 1600;
 
 const CATEGORIES = {
   income: ["Стипендия", "Подработка", "Помощь семьи", "Другое"],
@@ -142,6 +143,13 @@ const statementExpense = document.getElementById("statement-expense");
 const statementClosing = document.getElementById("statement-closing");
 const statementRows = document.getElementById("statement-rows");
 const pageTitle = document.title;
+const importFile = document.getElementById("import-file");
+const importStatus = document.getElementById("import-status");
+const importPreview = document.getElementById("import-preview");
+const importList = document.getElementById("import-list");
+const importConfirm = document.getElementById("import-confirm");
+const importCancel = document.getElementById("import-cancel");
+const importUndo = document.getElementById("import-undo");
 
 const calendarTab = document.getElementById("tab-calendar");
 const calendarView = document.getElementById("calendar-view");
@@ -162,6 +170,8 @@ const recordingBar = document.getElementById("recording-bar");
 const recordTime = document.getElementById("record-time");
 const recordCancel = document.getElementById("record-cancel");
 const recordSend = document.getElementById("record-send");
+const photoInput = document.getElementById("photo-input");
+const photoButton = document.getElementById("photo-button");
 
 const viewTitle = document.getElementById("view-title");
 const limitMeter = document.getElementById("limit-meter");
@@ -215,6 +225,8 @@ let editingId = null;
 let selectedDate = "";
 let chatHistory = [];
 let recorder = null;
+let foundOperations = [];
+let importedIds = [];
 let shouldSendRecording = false;
 
 // Читает массив из localStorage; если там пусто или битый JSON, возвращает пустой массив
@@ -1293,19 +1305,25 @@ function describeError(error) {
     : t("Ошибка: {message}", { message: error.message });
 }
 
-// Блокирует отправку и микрофон, пока ассистент занят
+// Блокирует отправку, микрофон и фото, пока ассистент занят
 function setChatBusy(isBusy) {
   chatButton.disabled = isBusy;
   voiceButton.disabled = isBusy;
+  photoButton.disabled = isBusy;
 }
 
-// Сообщает о записанной ассистентом операции и даёт её отменить
-function showAddedOperation(operation, id) {
-  const summary = [
+// Операция одной строкой: сумма, категория, дата
+function describeOperation(operation) {
+  return [
     getSign(operation.type) + formatMoney(operation.amount),
     getCategoryTitle(operation),
     formatDate(operation.date),
   ].join(" · ");
+}
+
+// Сообщает о записанной ассистентом операции и даёт её отменить
+function showAddedOperation(operation, id) {
+  const summary = describeOperation(operation);
   const message = addChatMessage("assistant", t("Записано: {summary}", { summary }));
   const undoButton = createButton(t("Отменить"), () => {
     deleteOperation(id);
@@ -1316,26 +1334,253 @@ function showAddedOperation(operation, id) {
   scrollChat();
 }
 
-// Добавляет в бюджет операции от ассистента, проверяя каждую так же, как ввод из формы
-function applyAssistantOperations(list) {
-  list.forEach(({ type, amount, category, customName, date, note }) => {
-    const operation = {
-      type,
-      amount: parseAmount(String(amount)),
-      category,
-      customName: String(customName || ""),
-      date: String(date),
-      note: String(note || ""),
-    };
-    const isValid =
-      operation.amount > 0 &&
-      Boolean(CATEGORIES[type]?.includes(category)) &&
-      /^\d{4}-\d{2}-\d{2}$/.test(operation.date);
+// Проверяет операцию от сервера так же, как ввод из формы; неправильную заменяет на null
+function parseServerOperation({ type, amount, category, customName, date, note }) {
+  const operation = {
+    type,
+    amount: parseAmount(String(amount)),
+    category,
+    customName: String(customName || ""),
+    date: String(date),
+    note: String(note || ""),
+  };
+  const isValid =
+    operation.amount > 0 &&
+    Boolean(CATEGORIES[type]?.includes(category)) &&
+    /^\d{4}-\d{2}-\d{2}$/.test(operation.date);
 
-    if (isValid) {
+  return isValid ? operation : null;
+}
+
+// Добавляет в бюджет операции, которые записал ассистент
+function applyAssistantOperations(list) {
+  list
+    .map(parseServerOperation)
+    .filter(Boolean)
+    .forEach((operation) => showAddedOperation(operation, addOperation(operation)));
+}
+
+// Если такая операция уже есть, не списывает повторно без согласия
+function offerDuplicate(operation) {
+  const message = addChatMessage(
+    "assistant",
+    t("Похоже, это уже записано: {summary}", { summary: describeOperation(operation) }),
+  );
+  const addButton = createButton(t("Добавить всё равно"), () => {
+    addButton.remove();
+    showAddedOperation(operation, addOperation(operation));
+  });
+  message.append(addButton);
+  scrollChat();
+}
+
+// Уменьшает фото перед отправкой: так быстрее и дешевле; возвращает JPEG в виде data URL
+async function shrinkPhoto(file) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, MAX_PHOTO_SIDE / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.85);
+}
+
+// Записывает операции, прочитанные с фото, и запоминает это в переписке
+function applyReceipt(reply, found) {
+  if (!found.length) {
+    setMessageText(
+      reply,
+      t("Не смог прочитать сумму. Сфотографируйте чек целиком при хорошем свете или напишите сумму текстом."),
+    );
+    return;
+  }
+
+  const summary = found.map(describeOperation).join("; ");
+  setMessageText(reply, t("Прочитал чек."));
+  chatHistory.push(
+    { role: "user", text: "Отправил фото чека." },
+    { role: "assistant", text: `По чеку: ${summary}` },
+  );
+  markDuplicates(found).forEach(({ isDuplicate, ...operation }) => {
+    if (isDuplicate) {
+      offerDuplicate(operation);
+    } else {
       showAddedOperation(operation, addOperation(operation));
     }
   });
+}
+
+// Показывает фото в чате, отправляет его на распознавание и списывает сумму
+async function sendPhoto() {
+  const [file] = photoInput.files;
+  photoInput.value = "";
+  if (!file || photoButton.disabled) {
+    return;
+  }
+
+  setChatBusy(true);
+  const message = addChatMessage("user", t("Фото чека"));
+  let image = "";
+  try {
+    image = await shrinkPhoto(file);
+  } catch (error) {
+    setMessageText(message, t("Не удалось открыть картинку. Подойдут JPG и PNG."));
+    setChatBusy(false);
+    return;
+  }
+
+  const preview = document.createElement("img");
+  preview.alt = t("Фото чека");
+  preview.addEventListener("load", scrollChat);
+  preview.src = image;
+  message.prepend(preview);
+  const reply = addChatMessage("assistant", t("Читаю чек…"));
+
+  try {
+    const body = JSON.stringify({ image, categories: CATEGORIES, today: getToday() });
+    const response = await requestAssistant("/receipt", "application/json", body);
+    const { operations: found } = await response.json();
+    applyReceipt(reply, found.map(parseServerOperation).filter(Boolean));
+  } catch (error) {
+    setMessageText(reply, describeError(error));
+  }
+  setChatBusy(false);
+}
+
+// Помечает операции, которые уже есть в бюджете (та же дата, тип и сумма)
+function markDuplicates(found) {
+  const getKey = ({ date, type, amount }) => `${date}|${type}|${amount}`;
+  const existing = new Map();
+  operations.forEach((operation) => {
+    existing.set(getKey(operation), (existing.get(getKey(operation)) || 0) + 1);
+  });
+
+  return found.map((operation) => {
+    const left = existing.get(getKey(operation)) || 0;
+    if (left) {
+      existing.set(getKey(operation), left - 1);
+    }
+    return { ...operation, isDuplicate: left > 0 };
+  });
+}
+
+// Создаёт строку предпросмотра с флажком; повторы по умолчанию не отмечены
+function createImportRow(operation) {
+  const checkbox = document.createElement("input");
+  checkbox.type = "checkbox";
+  checkbox.checked = !operation.isDuplicate;
+
+  const details = [formatDate(operation.date), operation.isDuplicate ? t("уже есть в бюджете") : ""];
+  const info = createNode("div", "operation-info");
+  info.append(
+    createNode("div", "operation-category", getCategoryTitle(operation)),
+    createNode("div", "operation-date", details.filter(Boolean).join(" · ")),
+    createNode("div", "operation-note", operation.note),
+  );
+
+  const row = createNode("label", "import-row");
+  row.append(checkbox, info, createAmount(operation));
+  const item = document.createElement("li");
+  item.append(row);
+  return item;
+}
+
+// Убирает предпросмотр и забывает найденные операции
+function closeImportPreview() {
+  foundOperations = [];
+  importList.replaceChildren();
+  importPreview.hidden = true;
+}
+
+// Показывает найденные в выписке операции и их суммы для сверки с банком
+function showImportPreview(found, skipped) {
+  foundOperations = markDuplicates(found);
+  const { income, expense } = calcTotals(foundOperations);
+  const duplicates = foundOperations.filter(({ isDuplicate }) => isDuplicate).length;
+
+  importStatus.textContent =
+    t("Найдено операций: {found}. Поступления {income}, списания {expense}. Уже есть в бюджете: {duplicates}. Не удалось разобрать: {skipped}.", {
+      found: found.length,
+      income: formatMoney(income),
+      expense: formatMoney(expense),
+      duplicates,
+      skipped,
+    });
+  importList.replaceChildren(...foundOperations.map(createImportRow));
+  importPreview.hidden = found.length === 0;
+}
+
+// Читает файл в виде строки base64, чтобы отправить его в JSON
+function readAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.addEventListener("load", () => resolve(reader.result.split(",")[1]));
+    reader.addEventListener("error", () => reject(new Error(t("не удалось прочитать файл"))));
+    reader.readAsDataURL(file);
+  });
+}
+
+// Отправляет выбранную выписку на разбор и показывает результат
+async function handleImportFile() {
+  const [file] = importFile.files;
+  if (!file) {
+    return;
+  }
+
+  closeImportPreview();
+  importUndo.hidden = true;
+  importFile.disabled = true;
+  importStatus.textContent = t("Разбираю выписку…");
+
+  try {
+    const body = JSON.stringify({
+      name: file.name,
+      file: await readAsBase64(file),
+      categories: CATEGORIES,
+    });
+    const response = await requestAssistant("/import", "application/json", body);
+    const { operations: found, skipped } = await response.json();
+    showImportPreview(found.map(parseServerOperation).filter(Boolean), skipped);
+  } catch (error) {
+    importStatus.textContent = describeError(error);
+  }
+  importFile.disabled = false;
+  importFile.value = "";
+}
+
+// Добавляет в бюджет отмеченные операции из выписки одним действием
+function confirmImport() {
+  const checked = [...importList.querySelectorAll("input")].map((input) => input.checked);
+  importedIds = [];
+
+  foundOperations
+    .filter((operation, index) => checked[index])
+    .forEach(({ isDuplicate, ...operation }) => {
+      const id = createId();
+      operations.push({ id, ...operation });
+      importedIds.push(id);
+    });
+
+  updateData();
+  closeImportPreview();
+  importUndo.hidden = importedIds.length === 0;
+  importStatus.textContent = t("Добавлено операций: {n}.", { n: importedIds.length });
+}
+
+// Отменяет импорт: удаляет только что добавленные из выписки операции
+function undoImport() {
+  if (importedIds.includes(editingId)) {
+    resetForm();
+  }
+  operations = operations.filter(({ id }) => !importedIds.includes(id));
+  importedIds = [];
+  updateData();
+  importUndo.hidden = true;
+  importStatus.textContent = t("Импорт отменён.");
 }
 
 // Озвучивает ответ голосом; в чате показывается только текст
@@ -1660,6 +1905,13 @@ historyFrom.addEventListener("input", renderHistory);
 historyTo.addEventListener("input", renderHistory);
 historyType.addEventListener("input", renderHistory);
 downloadButton.addEventListener("click", downloadStatement);
+importFile.addEventListener("change", handleImportFile);
+importConfirm.addEventListener("click", confirmImport);
+importCancel.addEventListener("click", () => {
+  closeImportPreview();
+  importStatus.textContent = "";
+});
+importUndo.addEventListener("click", undoImport);
 window.addEventListener("afterprint", finishPrint);
 statsFrom.addEventListener("input", renderStats);
 statsTo.addEventListener("input", renderStats);
@@ -1670,6 +1922,8 @@ chatInput.addEventListener("input", updateChatButtons);
 voiceButton.addEventListener("click", startRecording);
 recordCancel.addEventListener("click", () => stopRecording(false));
 recordSend.addEventListener("click", () => stopRecording(true));
+photoButton.addEventListener("click", () => photoInput.click());
+photoInput.addEventListener("change", sendPhoto);
 promoButton.addEventListener("click", () => openPopup("assistant"));
 quickToggle.addEventListener("click", () => togglePopup("quick"));
 assistantToggle.addEventListener("click", () => togglePopup("assistant"));
