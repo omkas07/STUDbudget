@@ -74,10 +74,23 @@
             <label for="note">Комментарий</label>
             <input id="note" type="text" maxlength="200" autocomplete="off" placeholder="Необязательно">
           </div>
-          <label id="regular-field" class="checkbox">
-            <input id="regular" type="checkbox">
-            Повторять каждый месяц в это число
-          </label>
+          <div id="regular-field" class="form">
+            <div class="field">
+              <label for="repeat">Повтор</label>
+              <select id="repeat">
+                <option value="">Не повторять</option>
+                <option value="day">По дням</option>
+                <option value="week">По неделям</option>
+                <option value="month">По месяцам</option>
+                <option value="year">По годам</option>
+              </select>
+            </div>
+            <div id="every-field" class="field" hidden>
+              <label id="every-label" for="every"></label>
+              <input id="every" type="text" inputmode="numeric" value="1" autocomplete="off" aria-describedby="every-error">
+              <p id="every-error" class="error" aria-live="polite"></p>
+            </div>
+          </div>
           <div class="actions">
             <button id="submit-button" type="submit" class="button">Добавить</button>
             <button id="cancel-button" type="button" class="button button-secondary" hidden>Отмена</button>

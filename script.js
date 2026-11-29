@@ -10,6 +10,14 @@ const CATEGORIES = {
   expense: ["Еда", "Транспорт", "Связь и интернет", "Учёба", "Развлечения", "Другое"],
 };
 
+// Периоды повтора: подпись для интервала 1, сокращение и форма для вопроса «сколько»
+const REPEAT_UNITS = {
+  day: { once: "Каждый день", short: "дн.", plural: "дней" },
+  week: { once: "Каждую неделю", short: "нед.", plural: "недель" },
+  month: { once: "Каждый месяц", short: "мес.", plural: "месяцев" },
+  year: { once: "Каждый год", short: "г.", plural: "лет" },
+};
+
 const form = document.getElementById("operation-form");
 const formTitle = document.getElementById("form-title");
 const typeSelect = document.getElementById("type");
@@ -20,7 +28,11 @@ const dateInput = document.getElementById("date");
 const dateError = document.getElementById("date-error");
 const noteInput = document.getElementById("note");
 const regularField = document.getElementById("regular-field");
-const regularInput = document.getElementById("regular");
+const repeatSelect = document.getElementById("repeat");
+const everyField = document.getElementById("every-field");
+const everyLabel = document.getElementById("every-label");
+const everyInput = document.getElementById("every");
+const everyError = document.getElementById("every-error");
 const regularSection = document.getElementById("regular-section");
 const regularList = document.getElementById("regular-list");
 const submitButton = document.getElementById("submit-button");
@@ -44,7 +56,7 @@ const legend = document.getElementById("legend");
 const themeButton = document.getElementById("theme-button");
 
 let operations = loadList(STORAGE_KEY);
-let regulars = loadList(REGULAR_KEY);
+let regulars = loadList(REGULAR_KEY).filter((regular) => regular.start);
 let limit = loadLimit();
 let editingId = null;
 
@@ -92,12 +104,16 @@ function toggleTheme() {
   applyTheme(theme);
 }
 
-// Возвращает сегодняшнюю дату по местному времени в формате ГГГГ-ММ-ДД
+// Записывает дату по местному времени в формате ГГГГ-ММ-ДД
+function formatInputDate(date) {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+// Возвращает сегодняшнюю дату по местному времени
 function getToday() {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
+  return formatInputDate(new Date());
 }
 
 // Возвращает выбранный в фильтре месяц (ГГГГ-ММ), а если поле очищено — текущий
@@ -105,19 +121,20 @@ function getSelectedMonth() {
   return monthInput.value || getToday().slice(0, 7);
 }
 
-// Возвращает дату с нужным числом в месяце; в коротком месяце — его последний день
-function getDateInMonth(month, day) {
-  const [year, monthNumber] = month.split("-").map(Number);
-  const lastDay = new Date(year, monthNumber, 0).getDate();
-  return `${month}-${String(Math.min(day, lastDay)).padStart(2, "0")}`;
-}
+// Считает дату следующего повтора от начальной даты и числа уже созданных операций
+function getRegularDate({ start, unit, every, count }) {
+  const [year, month, day] = start.split("-").map(Number);
+  const step = every * count;
 
-// Возвращает следующий месяц в формате ГГГГ-ММ
-function getNextMonth(month) {
-  const [year, monthNumber] = month.split("-").map(Number);
-  return monthNumber === 12
-    ? `${year + 1}-01`
-    : `${year}-${String(monthNumber + 1).padStart(2, "0")}`;
+  if (unit === "day" || unit === "week") {
+    const days = unit === "week" ? step * 7 : step;
+    return formatInputDate(new Date(year, month - 1, day + days));
+  }
+
+  // В коротком месяце берётся его последний день
+  const monthIndex = month - 1 + (unit === "year" ? step * 12 : step);
+  const lastDay = new Date(year, monthIndex + 1, 0).getDate();
+  return formatInputDate(new Date(year, monthIndex, Math.min(day, lastDay)));
 }
 
 // Переводит дату из ГГГГ-ММ-ДД в привычный вид ДД.ММ.ГГГГ
@@ -147,6 +164,14 @@ function updateCategoryOptions() {
   categorySelect.replaceChildren(...options);
 }
 
+// Показывает поле интервала, только если выбран повтор
+function updateRepeatFields() {
+  const unit = REPEAT_UNITS[repeatSelect.value];
+  everyField.hidden = !unit;
+  everyLabel.textContent = unit ? `Раз в сколько ${unit.plural}` : "";
+  everyError.textContent = "";
+}
+
 // Возвращает форму в режим добавления с сегодняшней датой
 function resetForm() {
   editingId = null;
@@ -158,6 +183,7 @@ function resetForm() {
   submitButton.textContent = "Добавить";
   cancelButton.hidden = true;
   regularField.hidden = false;
+  updateRepeatFields();
   updateCategoryOptions();
 }
 
@@ -166,17 +192,11 @@ function readForm() {
   const amount = parseAmount(amountInput.value);
   const isAmountValid = amount > 0;
   const date = dateInput.value;
-  const today = getToday();
-  const yearAgo = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
-  const isTooOld = regularInput.checked && date < yearAgo;
 
   amountError.textContent = isAmountValid ? "" : "Введите положительное число, например 1500";
-  dateError.textContent = isTooOld ? "Повтор можно начать не раньше, чем год назад" : "";
-  if (!date) {
-    dateError.textContent = "Укажите дату";
-  }
+  dateError.textContent = date ? "" : "Укажите дату";
 
-  if (!isAmountValid || !date || isTooOld) {
+  if (!isAmountValid || !date) {
     return null;
   }
 
@@ -187,6 +207,20 @@ function readForm() {
     date,
     note: noteInput.value.trim(),
   };
+}
+
+// Читает настройки повтора; при ошибке выводит её и возвращает null
+function readRepeat(start) {
+  const every = Number(everyInput.value);
+  const today = getToday();
+  const yearAgo = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
+  const isEveryValid = Number.isInteger(every) && every >= 1 && every <= 365;
+  const isTooOld = start < yearAgo;
+
+  everyError.textContent = isEveryValid ? "" : "Введите целое число от 1 до 365";
+  dateError.textContent = isTooOld ? "Повтор можно начать не раньше, чем год назад" : "";
+
+  return isEveryValid && !isTooOld ? { unit: repeatSelect.value, every } : null;
 }
 
 // Возвращает новый id, который не совпадает с id уже записанных операций
@@ -200,19 +234,19 @@ function addOperation(data) {
   updateData();
 }
 
-// Создаёт операции по регулярным правилам, число которых уже наступило
+// Создаёт операции по регулярным правилам, дата которых уже наступила
 function applyRegulars() {
   const today = getToday();
   let isAdded = false;
 
   regulars.forEach((regular) => {
-    const { type, amount, category, note, day } = regular;
-    let date = getDateInMonth(regular.nextMonth, day);
+    const { type, amount, category, note } = regular;
+    let date = getRegularDate(regular);
 
     while (date <= today) {
       operations.push({ id: createId(), type, amount, category, date, note });
-      regular.nextMonth = getNextMonth(regular.nextMonth);
-      date = getDateInMonth(regular.nextMonth, day);
+      regular.count += 1;
+      date = getRegularDate(regular);
       isAdded = true;
     }
   });
@@ -221,13 +255,8 @@ function applyRegulars() {
 }
 
 // Запоминает регулярное правило и сразу создаёт по нему наступившие операции
-function addRegular({ date, ...data }) {
-  regulars.push({
-    id: createId(),
-    ...data,
-    day: Number(date.slice(8)),
-    nextMonth: date.slice(0, 7),
-  });
+function addRegular({ date, ...data }, repeat) {
+  regulars.push({ id: createId(), ...data, ...repeat, start: date, count: 0 });
   applyRegulars();
   updateData();
 }
@@ -373,13 +402,14 @@ function createOperationItem(operation) {
 
 // Создаёт строку списка для одного регулярного правила
 function createRegularItem(regular) {
-  const nextDate = getDateInMonth(regular.nextMonth, regular.day);
+  const unit = REPEAT_UNITS[regular.unit];
+  const period = regular.every === 1 ? unit.once : `Раз в ${regular.every} ${unit.short}`;
 
   const info = createNode("div", "operation-info");
   info.append(
     createNode("div", "operation-category", regular.category),
-    createNode("div", "operation-date", `Каждый месяц, ${regular.day} числа`),
-    createNode("div", "operation-date", `Следующая: ${formatDate(nextDate)}`),
+    createNode("div", "operation-date", period),
+    createNode("div", "operation-date", `Следующая: ${formatDate(getRegularDate(regular))}`),
     createNode("div", "operation-note", regular.note),
   );
 
@@ -497,8 +527,12 @@ function handleSubmit(event) {
 
   if (editingId !== null) {
     saveOperation(data);
-  } else if (regularInput.checked) {
-    addRegular(data);
+  } else if (repeatSelect.value) {
+    const repeat = readRepeat(data.date);
+    if (!repeat) {
+      return;
+    }
+    addRegular(data, repeat);
   } else {
     addOperation(data);
   }
@@ -522,6 +556,7 @@ function handleLimitInput() {
 
 form.addEventListener("submit", handleSubmit);
 typeSelect.addEventListener("change", updateCategoryOptions);
+repeatSelect.addEventListener("change", updateRepeatFields);
 cancelButton.addEventListener("click", resetForm);
 monthInput.addEventListener("input", render);
 limitInput.addEventListener("input", handleLimitInput);
