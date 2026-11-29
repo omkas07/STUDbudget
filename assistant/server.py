@@ -9,16 +9,18 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 import agent
+import voice
 
 HOST = "127.0.0.1"
 PORT = 8765
 MAX_BODY = 2_000_000
+MAX_AUDIO = 10_000_000
 # Страница, открытая двойным щелчком (file://), присылает Origin «null»
 ALLOWED_ORIGIN = "null"
 
 
-def create_handler(model):
-    """Создаёт обработчик запросов для выбранной модели."""
+def create_handler(model, transcribe=voice.transcribe):
+    """Создаёт обработчик запросов для выбранной модели и распознавания речи."""
 
     class Handler(BaseHTTPRequestHandler):
         def send_json(self, status, payload):
@@ -41,29 +43,52 @@ def create_handler(model):
             self.end_headers()
 
         def do_POST(self):
-            """Принимает {messages, data} и возвращает {answer}."""
+            """Направляет запрос: /chat — вопрос агенту, /transcribe — запись голоса."""
             # Обычные сайты из интернета не должны тратить ваш ключ
             if self.headers.get("Origin") != ALLOWED_ORIGIN:
                 self.send_json(403, {"error": "Запрос разрешён только из index.html."})
                 return
-            if self.path != "/chat" or self.headers.get_content_type() != "application/json":
-                self.send_json(404, {"error": "Неизвестный запрос."})
-                return
 
+            content_type = self.headers.get_content_type()
+            if self.path == "/chat" and content_type == "application/json":
+                self.handle_chat()
+            elif self.path == "/transcribe" and content_type.startswith("audio/"):
+                self.handle_transcribe(content_type)
+            else:
+                self.send_json(404, {"error": "Неизвестный запрос."})
+
+        def read_body(self, limit):
+            """Читает тело запроса; при недопустимом размере вызывает ValueError."""
+            length = int(self.headers.get("Content-Length", 0))
+            if not 0 < length <= limit:
+                raise ValueError("неверный размер")
+            return self.rfile.read(length)
+
+        def handle_chat(self):
+            """Принимает {messages, data} и возвращает {answer, added}."""
             try:
-                length = int(self.headers.get("Content-Length", 0))
-                if not 0 < length <= MAX_BODY:
-                    raise ValueError("неверный размер")
-                request = json.loads(self.rfile.read(length))
+                request = json.loads(self.read_body(MAX_BODY))
                 history, data = request["messages"], request["data"]
                 if history[-1]["role"] != "user" or not isinstance(data["today"], str):
                     raise ValueError("неверное содержимое")
             except (ValueError, KeyError, IndexError, TypeError):
                 self.send_json(400, {"error": "Некорректный запрос."})
                 return
+            self.run_model(lambda: agent.ask(model, data, history))
 
+        def handle_transcribe(self, content_type):
+            """Принимает запись голоса и возвращает {text}."""
             try:
-                self.send_json(200, {"answer": agent.ask(model, data, history)})
+                audio = self.read_body(MAX_AUDIO)
+            except ValueError:
+                self.send_json(400, {"error": "Запись пустая или слишком длинная."})
+                return
+            self.run_model(lambda: {"text": transcribe(audio, content_type)})
+
+        def run_model(self, action):
+            """Выполняет обращение к модели и отправляет результат или текст ошибки."""
+            try:
+                self.send_json(200, action())
             except Exception as error:  # сервер не должен падать из-за ошибки провайдера
                 traceback.print_exc()
                 message = f"{type(error).__name__}: {error}"[:300]

@@ -560,6 +560,14 @@ select {
   justify-self: start;
 }
 
+.chat-message .button {
+  display: block;
+  min-height: 32px;
+  margin-top: 6px;
+  padding: 4px 10px;
+  font-size: 0.85rem;
+}
+
 #chat-suggestions {
   margin-bottom: 12px;
 }

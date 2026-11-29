@@ -375,7 +375,7 @@
 
   <section id="assistant-view" class="history card" hidden>
     <h2>ИИ-ассистент</h2>
-    <p class="empty-message">Отвечает по вашим доходам, расходам и статистике и предлагает, где сэкономить. Нужен запущенный сервер из папки assistant. Данные для ответа отправляются поставщику ИИ.</p>
+    <p class="empty-message">Отвечает по вашим доходам, расходам и статистике и предлагает, где сэкономить. Может записать операцию: скажите или напишите «потратил 500 на такси» или «получил стипендию 40 000». Нужен запущенный сервер из папки assistant. Данные и записи голоса отправляются поставщику ИИ.</p>
     <div id="chat-log" class="chat-log" aria-live="polite"></div>
     <div id="chat-suggestions" class="actions">
       <button type="button" class="button button-secondary">Где я могу сэкономить?</button>
@@ -384,11 +384,12 @@
     </div>
     <form id="chat-form" class="form" novalidate>
       <div class="field">
-        <label for="chat-input">Ваш вопрос</label>
+        <label for="chat-input">Вопрос или операция</label>
         <input id="chat-input" type="text" maxlength="500" autocomplete="off" placeholder="Например, сколько уходит на такси?">
       </div>
       <div class="actions">
-        <button id="chat-button" type="submit" class="button">Спросить</button>
+        <button id="chat-button" type="submit" class="button">Отправить</button>
+        <button id="voice-button" type="button" class="button button-secondary">🎤 Сказать голосом</button>
       </div>
     </form>
   </section>

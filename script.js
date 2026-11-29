@@ -5,7 +5,9 @@ const LIMIT_KEY = "limit_umirzakov";
 const THEME_KEY = "theme_umirzakov";
 const REGULAR_KEY = "regular_umirzakov";
 // Адрес локального сервера ассистента из папки assistant
-const ASSISTANT_URL = "http://127.0.0.1:8765/chat";
+const ASSISTANT_URL = "http://127.0.0.1:8765";
+const VOICE_BUTTON_TEXT = "🎤 Сказать голосом";
+const MAX_RECORDING_MS = 60000;
 
 const CATEGORIES = {
   income: ["Стипендия", "Подработка", "Помощь семьи", "Другое"],
@@ -142,6 +144,7 @@ const chatSuggestions = document.getElementById("chat-suggestions");
 const chatForm = document.getElementById("chat-form");
 const chatInput = document.getElementById("chat-input");
 const chatButton = document.getElementById("chat-button");
+const voiceButton = document.getElementById("voice-button");
 
 // Вкладки: кнопка и то, что она открывает
 const tabs = [
@@ -158,6 +161,7 @@ let limit = loadLimit();
 let editingId = null;
 let selectedDate = "";
 let chatHistory = [];
+let recorder = null;
 
 // Читает массив из localStorage; если там пусто или битый JSON, возвращает пустой массив
 function loadList(key) {
@@ -487,10 +491,12 @@ function createId() {
   return operations.reduce((id, operation) => Math.max(id, operation.id + 1), Date.now());
 }
 
-// Добавляет новую операцию в массив
+// Добавляет новую операцию в массив и возвращает её id
 function addOperation(data) {
-  operations.push({ id: createId(), ...data });
+  const id = createId();
+  operations.push({ id, ...data });
   updateData();
+  return id;
 }
 
 // Создаёт операции по регулярным правилам, дата которых уже наступила
@@ -1120,6 +1126,71 @@ function addChatMessage(role, text) {
   return message;
 }
 
+// Отправляет запрос серверу ассистента и возвращает разобранный ответ
+async function requestAssistant(path, contentType, body) {
+  const response = await fetch(ASSISTANT_URL + path, {
+    method: "POST",
+    headers: { "Content-Type": contentType },
+    body,
+  });
+  const result = await response.json();
+  if (!response.ok) {
+    throw new Error(result.error);
+  }
+  return result;
+}
+
+// Объясняет ошибку запроса: TypeError означает, что до сервера не удалось достучаться
+function describeError(error) {
+  return error instanceof TypeError
+    ? "Сервер ассистента не запущен. Как запустить, написано в README.md."
+    : `Ошибка: ${error.message}`;
+}
+
+// Блокирует отправку и микрофон, пока ассистент занят
+function setChatBusy(isBusy) {
+  chatButton.disabled = isBusy;
+  voiceButton.disabled = isBusy;
+}
+
+// Сообщает о записанной ассистентом операции и даёт её отменить
+function showAddedOperation(operation, id) {
+  const summary = [
+    getSign(operation.type) + formatMoney(operation.amount),
+    getCategoryTitle(operation),
+    formatDate(operation.date),
+  ].join(" · ");
+  const message = addChatMessage("assistant", `Записано: ${summary}`);
+  message.append(
+    createButton("Отменить", () => {
+      deleteOperation(id);
+      message.textContent = `Отменено: ${summary}`;
+    }),
+  );
+}
+
+// Добавляет в бюджет операции от ассистента, проверяя каждую так же, как ввод из формы
+function applyAssistantOperations(list) {
+  list.forEach(({ type, amount, category, customName, date, note }) => {
+    const operation = {
+      type,
+      amount: parseAmount(String(amount)),
+      category,
+      customName: String(customName || ""),
+      date: String(date),
+      note: String(note || ""),
+    };
+    const isValid =
+      operation.amount > 0 &&
+      Boolean(CATEGORIES[type]?.includes(category)) &&
+      /^\d{4}-\d{2}-\d{2}$/.test(operation.date);
+
+    if (isValid) {
+      showAddedOperation(operation, addOperation(operation));
+    }
+  });
+}
+
 // Отправляет переписку и данные бюджета серверу ассистента и показывает ответ
 async function askAssistant(question) {
   if (!question || chatButton.disabled) {
@@ -1129,29 +1200,76 @@ async function askAssistant(question) {
   addChatMessage("user", question);
   const reply = addChatMessage("assistant", "Думаю…");
   const messages = [...chatHistory, { role: "user", text: question }];
-  const data = { today: getToday(), operations, limit, regulars };
-  chatButton.disabled = true;
+  const data = { today: getToday(), operations, limit, regulars, categories: CATEGORIES };
+  setChatBusy(true);
 
   try {
-    const response = await fetch(ASSISTANT_URL, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ messages, data }),
-    });
-    const result = await response.json();
-    if (!response.ok) {
-      throw new Error(result.error);
-    }
+    const result = await requestAssistant(
+      "/chat",
+      "application/json",
+      JSON.stringify({ messages, data }),
+    );
     reply.textContent = result.answer;
     chatHistory = [...messages, { role: "assistant", text: result.answer }];
+    applyAssistantOperations(result.added);
   } catch (error) {
-    // TypeError означает, что до сервера не удалось достучаться
-    reply.textContent =
-      error instanceof TypeError
-        ? "Сервер ассистента не запущен. Как запустить, написано в README.md."
-        : `Ошибка: ${error.message}`;
+    reply.textContent = describeError(error);
   }
-  chatButton.disabled = false;
+  setChatBusy(false);
+}
+
+// Переводит запись голоса в текст и отправляет его ассистенту как сообщение
+async function sendVoice(audio) {
+  const status = addChatMessage("assistant", "Распознаю речь…");
+  setChatBusy(true);
+  let text = "";
+
+  try {
+    ({ text } = await requestAssistant("/transcribe", audio.type, audio));
+    status.remove();
+  } catch (error) {
+    status.textContent = describeError(error);
+    setChatBusy(false);
+    return;
+  }
+
+  setChatBusy(false);
+  if (text) {
+    askAssistant(text);
+  } else {
+    addChatMessage("assistant", "Не расслышал. Повторите, пожалуйста.");
+  }
+}
+
+// Первое нажатие начинает запись с микрофона, второе останавливает и отправляет её
+async function toggleRecording() {
+  if (recorder) {
+    recorder.stop();
+    return;
+  }
+
+  setChatBusy(true);
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const current = new MediaRecorder(stream);
+    const chunks = [];
+    current.addEventListener("dataavailable", (event) => chunks.push(event.data));
+    current.addEventListener("stop", () => {
+      stream.getTracks().forEach((track) => track.stop());
+      recorder = null;
+      voiceButton.textContent = VOICE_BUTTON_TEXT;
+      sendVoice(new Blob(chunks, { type: current.mimeType }));
+    });
+    current.start();
+    recorder = current;
+    voiceButton.textContent = "⏹ Остановить и отправить";
+    voiceButton.disabled = false;
+    // Защита от забытой записи
+    setTimeout(() => current.state === "recording" && current.stop(), MAX_RECORDING_MS);
+  } catch (error) {
+    addChatMessage("assistant", "Не удалось включить микрофон. Разрешите доступ к нему в браузере.");
+    setChatBusy(false);
+  }
 }
 
 // Отправляет вопрос из поля ввода
@@ -1246,6 +1364,7 @@ statsTo.addEventListener("input", renderStats);
 statsUnit.addEventListener("input", renderStats);
 calendarMonth.addEventListener("input", renderCalendar);
 chatForm.addEventListener("submit", handleChatSubmit);
+voiceButton.addEventListener("click", toggleRecording);
 chatSuggestions.querySelectorAll("button").forEach((button) => {
   button.addEventListener("click", () => askAssistant(button.textContent));
 });
