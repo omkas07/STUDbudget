@@ -390,7 +390,7 @@
 
   <section id="assistant-view" class="history card" hidden>
     <h2>ИИ-ассистент</h2>
-    <p class="empty-message">Спросите о бюджете или скажите «потратил 500 на такси». На голосовое сообщение ассистент отвечает голосом, синтезированным ИИ. Нужен запущенный сервер (run.bat). Данные и записи голоса отправляются поставщику ИИ.</p>
+    <p class="empty-message">Спросите о бюджете, скажите «потратил 500 на такси» или отправьте фото чека (📷): расход запишется сам. На голосовое сообщение ассистент отвечает голосом, синтезированным ИИ. Нужен запущенный сервер (run.bat). Данные, записи голоса и фото отправляются поставщику ИИ.</p>
     <div id="chat-log" class="chat-log" aria-live="polite"></div>
     <div id="chat-suggestions" class="chat-suggestions">
       <button type="button" class="button button-secondary">Где я могу сэкономить?</button>
@@ -399,6 +399,8 @@
     </div>
     <form id="chat-form" class="chat-bar" novalidate>
       <input id="chat-input" type="text" maxlength="500" autocomplete="off" placeholder="Сообщение" aria-label="Сообщение">
+      <input id="photo-input" type="file" accept="image/*" hidden>
+      <button id="photo-button" type="button" class="button button-secondary round-button" aria-label="Отправить фото чека">📷</button>
       <button id="chat-button" type="submit" class="button round-button" aria-label="Отправить" hidden>➤</button>
       <button id="voice-button" type="button" class="button round-button" aria-label="Записать голосовое сообщение">🎤</button>
     </form>

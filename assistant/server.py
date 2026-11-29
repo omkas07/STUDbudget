@@ -10,6 +10,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 import agent
+import receipt
 import statement
 import voice
 
@@ -18,6 +19,7 @@ PORT = 8765
 MAX_BODY = 2_000_000
 MAX_AUDIO = 10_000_000
 MAX_STATEMENT = 14_000_000  # файл до 10 МБ в кодировке base64
+MAX_PHOTO = 8_000_000  # браузер уменьшает фото перед отправкой
 # Страница, открытая двойным щелчком (file://), присылает Origin «null»
 ALLOWED_ORIGIN = "null"
 
@@ -50,7 +52,7 @@ def create_handler(model, transcribe=voice.transcribe, speak=voice.speak):
             self.end_headers()
 
         def do_POST(self):
-            """Направляет запрос: /chat, /transcribe, /speak или /import."""
+            """Направляет запрос: /chat, /transcribe, /speak, /import или /receipt."""
             # Обычные сайты из интернета не должны тратить ваш ключ
             if self.headers.get("Origin") != ALLOWED_ORIGIN:
                 self.send_json(403, {"error": "Запрос разрешён только из index.html."})
@@ -65,6 +67,8 @@ def create_handler(model, transcribe=voice.transcribe, speak=voice.speak):
                 self.handle_speak()
             elif self.path == "/import" and content_type == "application/json":
                 self.handle_import()
+            elif self.path == "/receipt" and content_type == "application/json":
+                self.handle_receipt()
             else:
                 self.send_json(404, {"error": "Неизвестный запрос."})
 
@@ -109,6 +113,20 @@ def create_handler(model, transcribe=voice.transcribe, speak=voice.speak):
                 self.send_json(400, {"error": "Некорректный запрос."})
                 return
             self.run_model(lambda: speak(text))
+
+        def handle_receipt(self):
+            """Принимает {image, categories, today} и возвращает операции с фото."""
+            try:
+                request = json.loads(self.read_body(MAX_PHOTO))
+                image, today = str(request["image"]), str(request["today"])
+                categories = dict(request["categories"])
+            except (ValueError, KeyError, TypeError):
+                self.send_json(400, {"error": "Не удалось прочитать фото."})
+                return
+            if model is None:
+                self.send_json(502, {"error": "ассистент не настроен, проверьте assistant/.env"})
+                return
+            self.run_model(lambda: receipt.read_receipt(model, image, categories, today))
 
         def handle_import(self):
             """Принимает {name, file, categories} и возвращает операции из выписки."""

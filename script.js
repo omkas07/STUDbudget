@@ -7,6 +7,7 @@ const REGULAR_KEY = "regular_umirzakov";
 // Адрес локального сервера ассистента из папки assistant
 const ASSISTANT_URL = "http://127.0.0.1:8765";
 const MAX_RECORDING_MS = 60000;
+const MAX_PHOTO_SIDE = 1600;
 
 const CATEGORIES = {
   income: ["Стипендия", "Подработка", "Помощь семьи", "Другое"],
@@ -155,6 +156,8 @@ const recordingBar = document.getElementById("recording-bar");
 const recordTime = document.getElementById("record-time");
 const recordCancel = document.getElementById("record-cancel");
 const recordSend = document.getElementById("record-send");
+const photoInput = document.getElementById("photo-input");
+const photoButton = document.getElementById("photo-button");
 
 // Вкладки: кнопка и то, что она открывает
 const tabs = [
@@ -1183,19 +1186,25 @@ function describeError(error) {
     : `Ошибка: ${error.message}`;
 }
 
-// Блокирует отправку и микрофон, пока ассистент занят
+// Блокирует отправку, микрофон и фото, пока ассистент занят
 function setChatBusy(isBusy) {
   chatButton.disabled = isBusy;
   voiceButton.disabled = isBusy;
+  photoButton.disabled = isBusy;
 }
 
-// Сообщает о записанной ассистентом операции и даёт её отменить
-function showAddedOperation(operation, id) {
-  const summary = [
+// Операция одной строкой: сумма, категория, дата
+function describeOperation(operation) {
+  return [
     getSign(operation.type) + formatMoney(operation.amount),
     getCategoryTitle(operation),
     formatDate(operation.date),
   ].join(" · ");
+}
+
+// Сообщает о записанной ассистентом операции и даёт её отменить
+function showAddedOperation(operation, id) {
+  const summary = describeOperation(operation);
   const message = addChatMessage("assistant", `Записано: ${summary}`);
   const undoButton = createButton("Отменить", () => {
     deleteOperation(id);
@@ -1232,7 +1241,98 @@ function applyAssistantOperations(list) {
     .forEach((operation) => showAddedOperation(operation, addOperation(operation)));
 }
 
-// Помечает операции из выписки, которые уже есть в бюджете (та же дата, тип и сумма)
+// Если такая операция уже есть, не списывает повторно без согласия
+function offerDuplicate(operation) {
+  const message = addChatMessage(
+    "assistant",
+    `Похоже, это уже записано: ${describeOperation(operation)}`,
+  );
+  const addButton = createButton("Добавить всё равно", () => {
+    addButton.remove();
+    showAddedOperation(operation, addOperation(operation));
+  });
+  message.append(addButton);
+  scrollChat();
+}
+
+// Уменьшает фото перед отправкой: так быстрее и дешевле; возвращает JPEG в виде data URL
+async function shrinkPhoto(file) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, MAX_PHOTO_SIDE / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL("image/jpeg", 0.85);
+}
+
+// Записывает операции, прочитанные с фото, и запоминает это в переписке
+function applyReceipt(reply, found) {
+  if (!found.length) {
+    setMessageText(
+      reply,
+      "Не смог прочитать сумму. Сфотографируйте чек целиком при хорошем свете или напишите сумму текстом.",
+    );
+    return;
+  }
+
+  const summary = found.map(describeOperation).join("; ");
+  setMessageText(reply, "Прочитал чек.");
+  chatHistory.push(
+    { role: "user", text: "Отправил фото чека." },
+    { role: "assistant", text: `По чеку: ${summary}` },
+  );
+  markDuplicates(found).forEach(({ isDuplicate, ...operation }) => {
+    if (isDuplicate) {
+      offerDuplicate(operation);
+    } else {
+      showAddedOperation(operation, addOperation(operation));
+    }
+  });
+}
+
+// Показывает фото в чате, отправляет его на распознавание и списывает сумму
+async function sendPhoto() {
+  const [file] = photoInput.files;
+  photoInput.value = "";
+  if (!file || photoButton.disabled) {
+    return;
+  }
+
+  setChatBusy(true);
+  const message = addChatMessage("user", "Фото чека");
+  let image = "";
+  try {
+    image = await shrinkPhoto(file);
+  } catch (error) {
+    setMessageText(message, "Не удалось открыть картинку. Подойдут JPG и PNG.");
+    setChatBusy(false);
+    return;
+  }
+
+  const preview = document.createElement("img");
+  preview.alt = "Фото чека";
+  preview.addEventListener("load", scrollChat);
+  preview.src = image;
+  message.prepend(preview);
+  const reply = addChatMessage("assistant", "Читаю чек…");
+
+  try {
+    const body = JSON.stringify({ image, categories: CATEGORIES, today: getToday() });
+    const response = await requestAssistant("/receipt", "application/json", body);
+    const { operations: found } = await response.json();
+    applyReceipt(reply, found.map(parseServerOperation).filter(Boolean));
+  } catch (error) {
+    setMessageText(reply, describeError(error));
+  }
+  setChatBusy(false);
+}
+
+// Помечает операции, которые уже есть в бюджете (та же дата, тип и сумма)
 function markDuplicates(found) {
   const getKey = ({ date, type, amount }) => `${date}|${type}|${amount}`;
   const existing = new Map();
@@ -1590,6 +1690,8 @@ chatInput.addEventListener("input", updateChatButtons);
 voiceButton.addEventListener("click", startRecording);
 recordCancel.addEventListener("click", () => stopRecording(false));
 recordSend.addEventListener("click", () => stopRecording(true));
+photoButton.addEventListener("click", () => photoInput.click());
+photoInput.addEventListener("change", sendPhoto);
 chatSuggestions.querySelectorAll("button").forEach((button) => {
   button.addEventListener("click", () => askAssistant(button.textContent));
 });
