@@ -4,56 +4,204 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Бюджет студента</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="page-header">
-    <h1>Бюджет студента</h1>
-    <button id="theme-button" type="button" class="button button-secondary">Тёмная тема</button>
-  </header>
-
-  <nav class="tabs">
-    <button id="tab-main" type="button" class="button button-secondary" aria-pressed="true">Главная</button>
-    <button id="tab-history" type="button" class="button button-secondary" aria-pressed="false">История</button>
-    <button id="tab-stats" type="button" class="button button-secondary" aria-pressed="false">Статистика</button>
-    <button id="tab-calendar" type="button" class="button button-secondary" aria-pressed="false">Календарь</button>
-    <button id="tab-assistant" type="button" class="button button-secondary" aria-pressed="false">ИИ-ассистент</button>
-  </nav>
-
-  <main id="main-view" class="layout">
-    <div class="column">
-      <section class="card settings">
-        <div class="field">
-          <label for="month">Месяц</label>
-          <input id="month" type="month">
+  <div id="auth-screen" class="auth-screen">
+    <div class="auth-card">
+      <aside class="auth-showcase" aria-hidden="true">
+        <div class="auth-brand"><span class="logo">₸</span>Бюджет студента</div>
+        <p class="auth-pitch" data-i18n-html>Деньги под контролем —<br>от стипендии до <span class="auth-tag">кофе</span></p>
+        <div class="auth-preview">
+          <div class="preview-balance">
+            <span class="preview-label">Баланс за месяц</span>
+            <strong>40 800 ₸</strong>
+            <svg viewBox="0 0 200 60" preserveAspectRatio="none"><path d="M0 52 L22 50 L36 22 L60 24 L90 26 L110 26 L124 8 L140 8 L152 18 L200 20 L200 60 L0 60Z" fill="currentColor" opacity="0.18"/><path d="M0 52 L22 50 L36 22 L60 24 L90 26 L110 26 L124 8 L140 8 L152 18 L200 20" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+          </div>
+          <div class="preview-tile preview-green"><strong>+65 000 ₸</strong><span>Доходы</span></div>
+          <div class="preview-tile preview-violet"><strong>−24 200 ₸</strong><span>Расходы</span></div>
+          <div class="preview-chip">🚕 Такси · −1 500 ₸</div>
         </div>
-        <div class="field">
-          <label for="limit">Лимит расходов на месяц, ₸</label>
-          <input id="limit" type="text" inputmode="decimal" autocomplete="off" placeholder="Не задан" aria-describedby="limit-error">
-          <p id="limit-error" class="error" aria-live="polite"></p>
+      </aside>
+
+      <main class="auth-main">
+        <div class="lang-switch" role="group" aria-label="Язык">
+          <button type="button" data-lang="ru">RU</button>
+          <button type="button" data-lang="kk">KZ</button>
+          <button type="button" data-lang="en">EN</button>
         </div>
+        <div class="segmented auth-switch" role="group" aria-label="Вход или регистрация">
+          <button type="button" data-auth-mode="login" aria-pressed="true">Вход</button>
+          <button type="button" data-auth-mode="register" aria-pressed="false">Регистрация</button>
+        </div>
+        <h1 id="auth-title">С возвращением!</h1>
+        <p id="auth-subtitle" class="auth-subtitle">Войдите, чтобы увидеть свой бюджет.</p>
+
+        <form id="auth-form" class="form auth-form" novalidate>
+          <div class="field">
+            <label for="auth-login">Логин</label>
+            <input id="auth-login" type="text" autocomplete="username" maxlength="20" spellcheck="false" placeholder="Например, aruzhan" aria-describedby="auth-error">
+          </div>
+          <div class="field">
+            <label for="auth-password">Пароль</label>
+            <div class="password-field">
+              <input id="auth-password" type="password" autocomplete="current-password" placeholder="Не короче 6 символов" aria-describedby="auth-error">
+              <button type="button" class="password-toggle" data-toggle-password="auth-password" aria-label="Показать пароль" aria-pressed="false"><svg class="icon-eye" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="icon-eye-off" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.6 9.6 0 0 0 4.2-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button>
+            </div>
+          </div>
+          <div id="auth-repeat-field" class="field" hidden>
+            <label for="auth-repeat">Повторите пароль</label>
+            <div class="password-field">
+              <input id="auth-repeat" type="password" autocomplete="new-password" aria-describedby="auth-error">
+              <button type="button" class="password-toggle" data-toggle-password="auth-repeat" aria-label="Показать пароль" aria-pressed="false"><svg class="icon-eye" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg><svg class="icon-eye-off" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.6 9.6 0 0 0 4.2-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg></button>
+            </div>
+          </div>
+          <label class="auth-remember"><input id="auth-remember" type="checkbox" checked>Запомнить меня на этом устройстве</label>
+          <p id="auth-error" class="error" role="alert"></p>
+          <button id="auth-submit" type="submit" class="button auth-submit">Войти</button>
+        </form>
+        <p class="auth-note">Аккаунты и данные хранятся только в этом браузере. Пароль не сохраняется — только его зашифрованный отпечаток.</p>
+      </main>
+    </div>
+  </div>
+  <div class="app">
+    <aside class="sidebar">
+      <div class="logo" aria-hidden="true">₸</div>
+      <nav class="tabs" aria-label="Разделы">
+        <button id="tab-main" type="button" class="nav-button" data-title="Обзор" aria-pressed="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg><span class="nav-label">Главная</span></button>
+        <button id="tab-history" type="button" class="nav-button" data-title="История" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6"/></svg><span class="nav-label">История</span></button>
+        <button id="tab-stats" type="button" class="nav-button" data-title="Статистика" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V11M12 20V5M19 20v-6"/></svg><span class="nav-label">Статистика</span></button>
+        <button id="tab-calendar" type="button" class="nav-button" data-title="Календарь" aria-pressed="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4"/></svg><span class="nav-label">Календарь</span></button>
+      </nav>
+    </aside>
+
+    <div class="panel">
+      <header class="page-header">
+        <h1 id="view-title">Обзор</h1>
+        <div class="header-tools">
+          <div class="lang-switch" role="group" aria-label="Язык">
+            <button type="button" data-lang="ru">RU</button>
+            <button type="button" data-lang="kk">KZ</button>
+            <button type="button" data-lang="en">EN</button>
+          </div>
+          <button id="theme-button" type="button" class="icon-button">
+            <svg class="icon-moon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+            <svg class="icon-sun" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+          </button>
+          <div class="profile"><span id="profile-avatar" class="avatar" aria-hidden="true"></span><span id="profile-name"></span></div>
+          <button id="logout-button" type="button" class="icon-button" aria-label="Выйти" title="Выйти">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l5-5-5-5M15 12H4"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <main id="main-view" class="dashboard">
+        <div class="section-titles">
+          <h2>Баланс</h2>
+          <h2>Итоги месяца</h2>
+        </div>
+        <section id="totals" class="overview">
+          <div class="balance-card">
+            <div class="balance-top">
+              <div>
+                <p id="balance" class="balance-value"></p>
+                <p class="balance-label">Баланс за месяц</p>
+              </div>
+              <label class="month-pill" for="month"><span class="visually-hidden">Месяц</span><input id="month" type="month"></label>
+            </div>
+            <div class="trend">
+              <svg id="trend-chart" class="trend-chart" viewBox="0 0 300 80" preserveAspectRatio="none" role="img" aria-label="Баланс по дням месяца"></svg>
+              <span id="trend-dot" class="trend-dot" hidden></span>
+              <span id="trend-tip" class="trend-tip" hidden></span>
+            </div>
+            <div id="limit-meter" class="limit-meter" hidden><span id="limit-bar"></span></div>
+            <p id="limit-status" class="limit-status"></p>
+            <p id="limit-warning" class="limit-warning" role="alert" hidden></p>
+          </div>
+
+          <dl class="totals">
+            <div class="total tile tile-green">
+              <dt>Доходы</dt>
+              <dd id="income-total"></dd>
+              <span class="tile-icon" aria-hidden="true">↓</span>
+              <span id="income-count" class="tile-note income"></span>
+            </div>
+            <div class="total tile tile-violet">
+              <dt>Расходы</dt>
+              <dd id="expense-total"></dd>
+              <span class="tile-icon" aria-hidden="true">↑</span>
+              <span id="expense-count" class="tile-note expense"></span>
+            </div>
+          </dl>
+          <div class="tile tile-yellow tile-limit">
+            <label for="limit">Лимит расходов, ₸</label>
+            <input id="limit" type="text" inputmode="decimal" autocomplete="off" placeholder="Не задан" aria-describedby="limit-error">
+            <p id="limit-error" class="error" aria-live="polite"></p>
+            <span class="tile-icon" aria-hidden="true">◎</span>
+          </div>
+        </section>
+
+        <div class="main-column">
+      <section class="card operations-card">
+        <div class="card-head"><h2>Операции за месяц</h2><span class="chip">Новые сверху</span></div>
+        <p id="list-empty" class="empty-message" hidden></p>
+        <ul id="operation-list" class="operation-list"></ul>
       </section>
 
-      <section id="totals" class="card">
-        <h2>Итоги за месяц</h2>
-        <dl class="totals">
-          <div class="total">
-            <dt>Баланс</dt>
-            <dd id="balance"></dd>
+      <div class="reports">
+        <section class="card">
+          <h2>Расходы по категориям</h2>
+          <p id="expense-report-empty" class="empty-message" hidden>За выбранный месяц расходов нет — диаграмму строить не из чего.</p>
+          <div id="expense-report-content">
+            <table class="category-table">
+              <thead>
+                <tr>
+                  <th scope="col">Категория</th>
+                  <th scope="col">Сумма</th>
+                  <th scope="col">Доля</th>
+                </tr>
+              </thead>
+              <tbody id="expense-rows"></tbody>
+            </table>
+            <div class="chart-area">
+              <div id="expense-chart" class="chart" role="img" aria-label="Круговая диаграмма расходов по категориям"></div>
+              <ul id="expense-legend" class="legend"></ul>
+            </div>
           </div>
-          <div class="total">
-            <dt>Доходы</dt>
-            <dd id="income-total" class="income"></dd>
-          </div>
-          <div class="total">
-            <dt>Расходы</dt>
-            <dd id="expense-total" class="expense"></dd>
-          </div>
-        </dl>
-        <p id="limit-status" class="limit-status"></p>
-        <p id="limit-warning" class="limit-warning" role="alert" hidden></p>
-      </section>
+        </section>
 
+        <section class="card">
+          <h2>Доходы по категориям</h2>
+          <p id="income-report-empty" class="empty-message" hidden>За выбранный месяц доходов нет — диаграмму строить не из чего.</p>
+          <div id="income-report-content">
+            <table class="category-table">
+              <thead>
+                <tr>
+                  <th scope="col">Категория</th>
+                  <th scope="col">Сумма</th>
+                  <th scope="col">Доля</th>
+                </tr>
+              </thead>
+              <tbody id="income-rows"></tbody>
+            </table>
+            <div class="chart-area">
+              <div id="income-chart" class="chart" role="img" aria-label="Круговая диаграмма доходов по категориям"></div>
+              <ul id="income-legend" class="legend"></ul>
+            </div>
+          </div>
+        </section>
+      </div>
+        </div>
+
+        <div class="side-column">
+          <section class="promo">
+            <p class="promo-title" data-i18n-html>Спросите <span class="promo-tag">ИИ</span> про свой бюджет</p>
+            <p class="promo-text">Ассистент подскажет, где сэкономить, и запишет трату с голоса.</p>
+            <button id="promo-button" type="button" class="button button-light">Открыть ассистента</button>
+          </section>
       <section class="card">
         <h2 id="form-title">Новая операция</h2>
         <form id="operation-form" class="form" novalidate>
@@ -147,63 +295,26 @@
         <h2>Регулярные операции</h2>
         <ul id="regular-list" class="operation-list"></ul>
       </section>
-    </div>
-
-    <div class="column">
-      <section class="card">
-        <h2>Операции</h2>
-        <p id="list-empty" class="empty-message" hidden></p>
-        <ul id="operation-list" class="operation-list"></ul>
-      </section>
-
-      <div class="reports">
-        <section class="card">
-          <h2>Расходы по категориям</h2>
-          <p id="expense-report-empty" class="empty-message" hidden>За выбранный месяц расходов нет — диаграмму строить не из чего.</p>
-          <div id="expense-report-content">
-            <table class="category-table">
-              <thead>
-                <tr>
-                  <th scope="col">Категория</th>
-                  <th scope="col">Сумма</th>
-                  <th scope="col">Доля</th>
-                </tr>
-              </thead>
-              <tbody id="expense-rows"></tbody>
-            </table>
-            <div class="chart-area">
-              <div id="expense-chart" class="chart" role="img" aria-label="Круговая диаграмма расходов по категориям"></div>
-              <ul id="expense-legend" class="legend"></ul>
-            </div>
-          </div>
-        </section>
-
-        <section class="card">
-          <h2>Доходы по категориям</h2>
-          <p id="income-report-empty" class="empty-message" hidden>За выбранный месяц доходов нет — диаграмму строить не из чего.</p>
-          <div id="income-report-content">
-            <table class="category-table">
-              <thead>
-                <tr>
-                  <th scope="col">Категория</th>
-                  <th scope="col">Сумма</th>
-                  <th scope="col">Доля</th>
-                </tr>
-              </thead>
-              <tbody id="income-rows"></tbody>
-            </table>
-            <div class="chart-area">
-              <div id="income-chart" class="chart" role="img" aria-label="Круговая диаграмма доходов по категориям"></div>
-              <ul id="income-legend" class="legend"></ul>
-            </div>
-          </div>
-        </section>
-      </div>
-    </div>
-  </main>
+        </div>
+      </main>
 
   <section id="history-view" class="history card" hidden>
     <h2>Выписка</h2>
+    <details class="import">
+      <summary>Загрузить выписку из банка</summary>
+      <p class="empty-message">PDF или CSV из банка. Разбирается программой на вашем компьютере, без ИИ: файл никуда не отправляется. Нужен запущенный сервер (run.bat). Проверьте операции и категории перед добавлением.</p>
+      <input id="import-file" type="file" accept=".pdf,.csv,.txt" aria-label="Файл выписки">
+      <p id="import-status" aria-live="polite"></p>
+      <div id="import-preview" hidden>
+        <ul id="import-list" class="operation-list import-list"></ul>
+        <div class="actions">
+          <button id="import-confirm" type="button" class="button">Добавить отмеченные</button>
+          <button id="import-cancel" type="button" class="button button-secondary">Отмена</button>
+        </div>
+      </div>
+      <button id="import-undo" type="button" class="button button-secondary" hidden>Отменить импорт</button>
+    </details>
+
     <div class="settings">
       <div class="field">
         <label for="history-from">С даты (пусто — с начала)</label>
@@ -373,26 +484,92 @@
     <div id="calendar-details"></div>
   </section>
 
-  <section id="assistant-view" class="history card" hidden>
-    <h2>ИИ-ассистент</h2>
-    <p class="empty-message">Спросите о бюджете или скажите «потратил 500 на такси». На голосовое сообщение ассистент отвечает голосом, синтезированным ИИ. Нужен запущенный сервер (run.bat). Данные и записи голоса отправляются поставщику ИИ.</p>
-    <div id="chat-log" class="chat-log" aria-live="polite"></div>
-    <div id="chat-suggestions" class="chat-suggestions">
+
+
+    </div>
+  </div>
+
+  <div class="fab-stack">
+    <section id="quick-panel" class="popup quick-popup" role="dialog" aria-labelledby="quick-title" hidden>
+      <header class="popup-head">
+        <span class="popup-badge badge-quick" aria-hidden="true">₸</span>
+        <div>
+          <h2 id="quick-title">Быстрая запись</h2>
+          <p class="popup-sub">Сумма, категория — и Enter</p>
+        </div>
+        <button type="button" class="icon-button popup-close" data-close="quick" aria-label="Закрыть"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </header>
+      <form id="quick-form" class="quick-form" novalidate>
+        <div class="segmented" role="group" aria-label="Тип операции">
+          <button type="button" data-type="expense" aria-pressed="true">Расход</button>
+          <button type="button" data-type="income" aria-pressed="false">Доход</button>
+        </div>
+        <label class="quick-amount">
+          <span id="quick-sign" class="quick-sign" aria-hidden="true">−</span>
+          <input id="quick-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0" aria-label="Сумма в тенге" aria-describedby="quick-error">
+          <span class="quick-currency" aria-hidden="true">₸</span>
+        </label>
+        <div class="quick-presets" aria-label="Быстрые суммы">
+          <button type="button" data-add="500">+500</button>
+          <button type="button" data-add="1000">+1 000</button>
+          <button type="button" data-add="5000">+5 000</button>
+          <button type="button" data-add="10000">+10 000</button>
+        </div>
+        <p id="quick-error" class="error" aria-live="polite"></p>
+        <div id="quick-categories" class="quick-categories" role="group" aria-label="Категория"></div>
+        <div class="quick-row">
+          <input id="quick-note" type="text" maxlength="200" autocomplete="off" placeholder="Комментарий" aria-label="Комментарий">
+          <input id="quick-date" type="date" aria-label="Дата">
+        </div>
+        <button id="quick-submit" type="submit" class="button quick-submit">Записать расход</button>
+      </form>
+    </section>
+
+    <section id="assistant-view" class="popup chat-popup" role="dialog" aria-labelledby="assistant-title" hidden>
+      <header class="popup-head">
+        <span class="popup-badge badge-ai" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/></svg></span>
+        <div>
+          <h2 id="assistant-title">ИИ-ассистент</h2>
+          <p class="popup-sub">Спросите о бюджете или скажите «потратил 500 на такси»</p>
+        </div>
+        <button type="button" class="icon-button popup-close" data-close="assistant" aria-label="Закрыть"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      </header>
+      <p class="chat-note">Можно отправить фото чека (📷) — расход запишется сам. Нужен запущенный сервер (run.bat). Данные, голос и фото отправляются поставщику ИИ.</p>
+      <div id="chat-log" class="chat-log" aria-live="polite" data-empty="Привет! Я помогу разобраться с бюджетом 👋"></div>
+      <div id="chat-suggestions" class="chat-suggestions">
       <button type="button" class="button button-secondary">Где я могу сэкономить?</button>
       <button type="button" class="button button-secondary">Как дела с бюджетом в этом месяце?</button>
       <button type="button" class="button button-secondary">Сравни расходы с прошлым месяцем</button>
-    </div>
-    <form id="chat-form" class="chat-bar" novalidate>
+      </div>
+      <form id="chat-form" class="chat-bar" novalidate>
       <input id="chat-input" type="text" maxlength="500" autocomplete="off" placeholder="Сообщение" aria-label="Сообщение">
+      <input id="photo-input" type="file" accept="image/*" hidden>
+      <button id="photo-button" type="button" class="button button-secondary round-button" aria-label="Отправить фото чека">📷</button>
       <button id="chat-button" type="submit" class="button round-button" aria-label="Отправить" hidden>➤</button>
       <button id="voice-button" type="button" class="button round-button" aria-label="Записать голосовое сообщение">🎤</button>
-    </form>
-    <div id="recording-bar" class="chat-bar" hidden>
+      </form>
+      <div id="recording-bar" class="chat-bar" hidden>
       <button id="record-cancel" type="button" class="button button-secondary round-button" aria-label="Удалить запись">🗑</button>
       <span id="record-time" class="record-time"></span>
       <button id="record-send" type="button" class="button round-button" aria-label="Отправить голосовое сообщение">➤</button>
+      </div>
+    </section>
+
+    <div class="fab-row">
+      <button id="quick-toggle" type="button" class="fab fab-quick" aria-expanded="false" aria-controls="quick-panel" aria-label="Быстро записать расход или доход" title="Быстрая запись">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+      </button>
+      <button id="assistant-toggle" type="button" class="fab fab-ai" aria-expanded="false" aria-controls="assistant-view" aria-label="Открыть ИИ-ассистента" title="ИИ-ассистент">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18 15l.8 2.2L21 18l-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/></svg>
+        <span class="fab-pulse" aria-hidden="true"></span>
+      </button>
     </div>
-  </section>
+  </div>
+
+  <div id="toast" class="toast" role="status" hidden>
+    <span id="toast-text"></span>
+    <button id="toast-undo" type="button">Отменить</button>
+  </div>
 
   <div class="statement">
     <h2>Выписка по операциям</h2>
@@ -421,6 +598,7 @@
     <p>Сформировано приложением «Бюджет студента» по данным, введённым пользователем. Не является банковским документом.</p>
   </div>
 
-  <script src="script.js"></script>
+  <script src="i18n.js"></script>
+  <script src="auth.js"></script>
 </body>
 </html>
