@@ -2,6 +2,7 @@
 
 const STORAGE_KEY = "budget_umirzakov";
 const LIMIT_KEY = "limit_umirzakov";
+const THEME_KEY = "theme_umirzakov";
 
 const CATEGORIES = {
   income: ["Стипендия", "Подработка", "Помощь семьи", "Другое"],
@@ -35,6 +36,7 @@ const reportContent = document.getElementById("report-content");
 const categoryRows = document.getElementById("category-rows");
 const chart = document.getElementById("chart");
 const legend = document.getElementById("legend");
+const themeButton = document.getElementById("theme-button");
 
 let operations = loadOperations();
 let limit = loadLimit();
@@ -67,6 +69,20 @@ function saveLimit() {
   } else {
     localStorage.removeItem(LIMIT_KEY);
   }
+}
+
+// Включает тёмную или светлую тему и меняет подпись переключателя
+function applyTheme(theme) {
+  const isDark = theme === "dark";
+  document.documentElement.classList.toggle("dark", isDark);
+  themeButton.textContent = isDark ? "Светлая тема" : "Тёмная тема";
+}
+
+// Переключает тему и запоминает выбор в localStorage
+function toggleTheme() {
+  const theme = document.documentElement.classList.contains("dark") ? "light" : "dark";
+  localStorage.setItem(THEME_KEY, theme);
+  applyTheme(theme);
 }
 
 // Возвращает сегодняшнюю дату по местному времени в формате ГГГГ-ММ-ДД
@@ -405,7 +421,9 @@ typeSelect.addEventListener("change", updateCategoryOptions);
 cancelButton.addEventListener("click", resetForm);
 monthInput.addEventListener("input", render);
 limitInput.addEventListener("input", handleLimitInput);
+themeButton.addEventListener("click", toggleTheme);
 
+applyTheme(localStorage.getItem(THEME_KEY));
 monthInput.value = getToday().slice(0, 7);
 limitInput.value = limit || "";
 resetForm();

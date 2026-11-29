@@ -1,4 +1,5 @@
 :root {
+  color-scheme: light;
   --page-bg: #f2f4f7;
   --card-bg: #ffffff;
   --text: #1f2933;
@@ -17,6 +18,28 @@
   --chart-6: #008a17;
   --chart-7: #6a4ce2;
   --chart-8: #ec4647;
+}
+
+:root.dark {
+  color-scheme: dark;
+  --page-bg: #11141a;
+  --card-bg: #1b1f27;
+  --text: #e8ebf0;
+  --muted: #a3adbb;
+  --border: #363d49;
+  --accent: #8ab4ff;
+  --accent-text: #11141a;
+  --income: #53c556;
+  --expense: #ff7b72;
+  --warning-bg: #3a1f22;
+  --chart-1: #338ced;
+  --chart-2: #e76624;
+  --chart-3: #00a888;
+  --chart-4: #d28e05;
+  --chart-5: #e24d8b;
+  --chart-6: #0aac23;
+  --chart-7: #9887ef;
+  --chart-8: #eb6263;
 }
 
 * {
