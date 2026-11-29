@@ -85,6 +85,9 @@ def create_handler(model, transcribe=voice.transcribe, speak=voice.speak):
             except (ValueError, KeyError, IndexError, TypeError):
                 self.send_json(400, {"error": "Некорректный запрос."})
                 return
+            if model is None:
+                self.send_json(502, {"error": "ассистент не настроен, проверьте assistant/.env"})
+                return
             self.run_model(lambda: agent.ask(model, data, history))
 
         def handle_transcribe(self, content_type):
@@ -116,7 +119,8 @@ def create_handler(model, transcribe=voice.transcribe, speak=voice.speak):
             except (ValueError, KeyError, TypeError):
                 self.send_json(400, {"error": "Не удалось прочитать файл (не больше 10 МБ)."})
                 return
-            self.run_model(lambda: statement.import_statement(model, name, content, categories))
+            # Выписка разбирается программно, модель ИИ здесь не используется
+            self.run_model(lambda: statement.import_statement(name, content, categories))
 
         def run_model(self, action):
             """Выполняет обращение к модели и отправляет результат или текст ошибки."""
@@ -142,7 +146,10 @@ def main():
     try:
         model = agent.create_model()
     except Exception as error:
-        sys.exit(f"Не удалось создать модель: {error}\nПроверьте файл assistant/.env (см. .env.example).")
+        # Без модели не работает только чат: импорт выписки доступен и так
+        model = None
+        print(f"Не удалось создать модель: {error}. Проверьте assistant/.env (см. .env.example).")
+        print("Импорт выписки будет работать, ИИ-ассистент — нет.")
 
     server = ThreadingHTTPServer((HOST, PORT), create_handler(model))
     print(f"Ассистент запущен: http://{HOST}:{PORT}. Откройте index.html. Остановить: Ctrl+C.")

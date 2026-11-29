@@ -1311,7 +1311,7 @@ async function handleImportFile() {
   closeImportPreview();
   importUndo.hidden = true;
   importFile.disabled = true;
-  importStatus.textContent = "Разбираю выписку, это может занять минуту…";
+  importStatus.textContent = "Разбираю выписку…";
 
   try {
     const body = JSON.stringify({
