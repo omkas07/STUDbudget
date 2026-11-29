@@ -132,16 +132,6 @@ const calendarIncome = document.getElementById("calendar-income");
 const calendarExpense = document.getElementById("calendar-expense");
 const calendarDays = document.getElementById("calendar-days");
 const calendarDetails = document.getElementById("calendar-details");
-const yearGraphs = {
-  income: {
-    graph: document.getElementById("year-income"),
-    total: document.getElementById("year-income-total"),
-  },
-  expense: {
-    graph: document.getElementById("year-expense"),
-    total: document.getElementById("year-expense-total"),
-  },
-};
 
 // Вкладки: кнопка и то, что она открывает
 const tabs = [
@@ -1079,84 +1069,13 @@ function renderDayDetails(month) {
     .sort(compareNewestFirst);
 
   if (list.length) {
-    const { income, expense } = calcTotals(list);
-    const summary = `За день: доходы ${formatMoney(income)}, расходы ${formatMoney(expense)}`;
-    calendarDetails.replaceChildren(
-      createHistoryDay(selectedDate, list),
-      createNode("p", "day-total", summary),
-    );
+    calendarDetails.replaceChildren(createHistoryDay(selectedDate, list));
     return;
   }
   const hint = isSelected
     ? `${formatDate(selectedDate)}: операций нет.`
     : "День не выбран.";
   calendarDetails.replaceChildren(createNode("p", "empty-message", hint));
-}
-
-// Открывает в календаре месяц нажатого квадратика и показывает операции этого дня
-function showDate(date) {
-  selectedDate = date;
-  calendarMonth.value = date.slice(0, 7);
-  renderCalendar();
-  calendarDetails.scrollIntoView({ block: "nearest" });
-}
-
-// Возвращает даты последних 53 недель, начиная с понедельника
-function getYearDates() {
-  const monday = parseInputDate(getPeriodKey(getToday(), "week"));
-  return Array.from({ length: 53 * 7 }, (_, index) =>
-    formatInputDate(
-      new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() - 52 * 7 + index),
-    ),
-  );
-}
-
-// Создаёт квадратик дня: уровень от 0 до 4, чем больше сумма, тем темнее
-function createSquare(type, date, amount, max) {
-  const level = amount ? Math.ceil((amount / max) * 4) : 0;
-  const label = `${formatDate(date)}: ${amount ? getSign(type) + formatMoney(amount) : "нет"}`;
-
-  const square = createNode("button", `heat-square level-${level}`);
-  square.type = "button";
-  square.title = label;
-  square.setAttribute("aria-label", label);
-  square.disabled = date > getToday();
-  square.addEventListener("click", () => showDate(date));
-  return square;
-}
-
-// Рисует график доходов или расходов за год, как квадратики на GitHub
-function renderYearGraph(type) {
-  const dates = getYearDates();
-  const today = getToday();
-  const list = operations.filter(
-    (operation) => operation.type === type && operation.date >= dates[0] && operation.date <= today,
-  );
-  const sums = {};
-  list.forEach(({ date, amount }) => {
-    sums[date] = roundMoney((sums[date] || 0) + amount);
-  });
-  const max = Math.max(0, ...Object.values(sums));
-
-  const weeks = [];
-  for (let index = 0; index < dates.length; index += 7) {
-    const week = dates.slice(index, index + 7);
-    // Название месяца пишется над неделей, в которой есть первое число
-    const firstDay = week.find((date) => date.endsWith("-01"));
-    const month = firstDay
-      ? parseInputDate(firstDay).toLocaleDateString("ru-RU", { month: "short" })
-      : "";
-
-    const column = createNode("div", "heat-week");
-    column.append(
-      createNode("span", "heat-month", month),
-      ...week.map((date) => createSquare(type, date, sums[date] || 0, max)),
-    );
-    weeks.push(column);
-  }
-
-  yearGraphs[type].graph.replaceChildren(...weeks);
-  yearGraphs[type].total.textContent = formatMoney(calcTotals(list)[type]);
 }
 
 // Рисует календарь выбранного месяца с окраской дней по суммам
@@ -1178,8 +1097,6 @@ function renderCalendar() {
   calendarDays.replaceChildren(...blanks, ...days.map((day) => createCalendarDay(day, maxima)));
   calendarIncome.textContent = formatMoney(totals.income);
   calendarExpense.textContent = formatMoney(totals.expense);
-  renderYearGraph("income");
-  renderYearGraph("expense");
   renderDayDetails(month);
 }
 
