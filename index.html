@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Бюджет студента</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="page-header">
+    <h1>Бюджет студента</h1>
+  </header>
+
+  <main class="layout">
+    <div class="column">
+      <section class="card">
+        <h2>Итоги</h2>
+        <dl class="totals">
+          <div class="total">
+            <dt>Баланс</dt>
+            <dd id="balance"></dd>
+          </div>
+          <div class="total">
+            <dt>Доходы</dt>
+            <dd id="income-total" class="income"></dd>
+          </div>
+          <div class="total">
+            <dt>Расходы</dt>
+            <dd id="expense-total" class="expense"></dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="card">
+        <h2>Новая операция</h2>
+        <form id="operation-form" class="form" novalidate>
+          <div class="field">
+            <label for="type">Тип</label>
+            <select id="type">
+              <option value="expense">Расход</option>
+              <option value="income">Доход</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="amount">Сумма, ₸</label>
+            <input id="amount" type="text" inputmode="decimal" autocomplete="off" aria-describedby="amount-error">
+            <p id="amount-error" class="error" aria-live="polite"></p>
+          </div>
+          <div class="field">
+            <label for="category">Категория</label>
+            <select id="category"></select>
+          </div>
+          <div class="field">
+            <label for="date">Дата</label>
+            <input id="date" type="date" aria-describedby="date-error">
+            <p id="date-error" class="error" aria-live="polite"></p>
+          </div>
+          <div class="field">
+            <label for="note">Комментарий</label>
+            <input id="note" type="text" maxlength="200" autocomplete="off" placeholder="Необязательно">
+          </div>
+          <div class="actions">
+            <button type="submit" class="button">Добавить</button>
+          </div>
+        </form>
+      </section>
+    </div>
+
+    <div class="column">
+      <section class="card">
+        <h2>Операции</h2>
+        <ul id="operation-list" class="operation-list"></ul>
+      </section>
+    </div>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
