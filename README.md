@@ -61,12 +61,12 @@
 ```powershell
 python -m venv assistant\.venv
 assistant\.venv\Scripts\python -m pip install -r assistant\requirements.txt
-copy assistant\.env.example assistant\.env
+if (!(Test-Path assistant\.env)) { copy assistant\.env.example assistant\.env }
 notepad assistant\.env
 assistant\.venv\Scripts\python assistant\server.py
 ```
 
-В `assistant\.env` нужно вписать ключ API. По умолчанию используется Claude (`claude-opus-5-5`); другой провайдер задаётся переменной `MODEL`, примеры есть в `.env.example`. Запросы к модели платные или ограничены тарифом провайдера. Пока сервер запущен, откройте `index.html`.
+В `assistant\.env` нужно вписать модель и ключ, например для OpenAI: `MODEL=openai:имя_модели` и `OPENAI_API_KEY=...`. Если `MODEL` не задана, используется Claude (`claude-opus-5-5`); другие варианты есть в `.env.example`. Запросы к модели платные или ограничены тарифом провайдера. Пока сервер запущен, откройте `index.html`.
 
 ### Как устроен
 

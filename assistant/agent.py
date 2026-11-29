@@ -30,9 +30,12 @@ SYSTEM_PROMPT = """Ты помощник по личному бюджету в �
 def create_model():
     """Создаёт модель из переменной MODEL в формате «провайдер:модель»."""
     name = os.getenv("MODEL") or DEFAULT_MODEL
-    # Без этой проверки запрос с пустым ключом долго висел бы вместо понятной ошибки
-    if name.startswith("anthropic:") and not os.getenv("ANTHROPIC_API_KEY"):
-        raise ValueError("не задан ANTHROPIC_API_KEY")
+    if name.endswith(":"):
+        raise ValueError("в MODEL не указано имя модели")
+    # Без проверки ключа запрос долго висел бы или падал с непонятной ошибкой
+    key = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY"}.get(name.split(":")[0])
+    if key and not os.getenv(key):
+        raise ValueError(f"не задан {key}")
     options = {"max_tokens": 8000, "timeout": 90}
     if name == DEFAULT_MODEL:
         # Если модель откажется отвечать, Anthropic сам переключит запрос на запасную
