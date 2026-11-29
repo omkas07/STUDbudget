@@ -18,6 +18,17 @@ const REPEAT_UNITS = {
   year: { once: "Каждый год", short: "г.", plural: "лет" },
 };
 
+// Дни недели по номерам Date.getDay(): воскресенье — 0
+const WEEKDAYS = [
+  { short: "Вс", name: "воскресенье", ending: "-е", last: "Последнее" },
+  { short: "Пн", name: "понедельник", ending: "-й", last: "Последний" },
+  { short: "Вт", name: "вторник", ending: "-й", last: "Последний" },
+  { short: "Ср", name: "среда", ending: "-я", last: "Последняя" },
+  { short: "Чт", name: "четверг", ending: "-й", last: "Последний" },
+  { short: "Пт", name: "пятница", ending: "-я", last: "Последняя" },
+  { short: "Сб", name: "суббота", ending: "-я", last: "Последняя" },
+];
+
 const form = document.getElementById("operation-form");
 const formTitle = document.getElementById("form-title");
 const typeSelect = document.getElementById("type");
@@ -29,10 +40,19 @@ const dateError = document.getElementById("date-error");
 const noteInput = document.getElementById("note");
 const regularField = document.getElementById("regular-field");
 const repeatSelect = document.getElementById("repeat");
-const everyField = document.getElementById("every-field");
+const repeatOptions = document.getElementById("repeat-options");
 const everyLabel = document.getElementById("every-label");
 const everyInput = document.getElementById("every");
 const everyError = document.getElementById("every-error");
+const weekdaysField = document.getElementById("weekdays-field");
+const monthModeField = document.getElementById("month-mode-field");
+const monthModeSelect = document.getElementById("month-mode");
+const endSelect = document.getElementById("end");
+const untilField = document.getElementById("until-field");
+const untilInput = document.getElementById("until");
+const timesField = document.getElementById("times-field");
+const timesInput = document.getElementById("times");
+const endError = document.getElementById("end-error");
 const regularSection = document.getElementById("regular-section");
 const regularList = document.getElementById("regular-list");
 const submitButton = document.getElementById("submit-button");
@@ -56,7 +76,7 @@ const legend = document.getElementById("legend");
 const themeButton = document.getElementById("theme-button");
 
 let operations = loadList(STORAGE_KEY);
-let regulars = loadList(REGULAR_KEY).filter((regular) => regular.start);
+let regulars = loadList(REGULAR_KEY).filter((regular) => regular.next);
 let limit = loadLimit();
 let editingId = null;
 
@@ -121,20 +141,108 @@ function getSelectedMonth() {
   return monthInput.value || getToday().slice(0, 7);
 }
 
-// Считает дату следующего повтора от начальной даты и числа уже созданных операций
-function getRegularDate({ start, unit, every, count }) {
-  const [year, month, day] = start.split("-").map(Number);
-  const step = every * count;
+// Превращает строку ГГГГ-ММ-ДД в дату по местному времени
+function parseInputDate(text) {
+  const [year, month, day] = text.split("-").map(Number);
+  return new Date(year, month - 1, day);
+}
 
-  if (unit === "day" || unit === "week") {
-    const days = unit === "week" ? step * 7 : step;
-    return formatInputDate(new Date(year, month - 1, day + days));
+// Возвращает следующий календарный день
+function addDay(date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
+}
+
+// Порядковый номер дня: нужен, чтобы считать разницу между датами
+function getDayNumber(date) {
+  return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86400000;
+}
+
+// Порядковый номер недели, начинающейся с понедельника
+function getWeekNumber(date) {
+  return Math.floor((getDayNumber(date) + 3) / 7);
+}
+
+// Возвращает число дней в месяце указанной даты
+function getMonthLength(date) {
+  return new Date(date.getFullYear(), date.getMonth() + 1, 0).getDate();
+}
+
+// Проверяет, выпадает ли повтор на указанный день
+function isRepeatDay(rule, date) {
+  const start = parseInputDate(rule.start);
+  const lastDay = getMonthLength(date);
+  const months = (date.getFullYear() - start.getFullYear()) * 12 + date.getMonth() - start.getMonth();
+  // В коротком месяце вместо 29–31 числа берётся его последний день
+  const isStartDay = date.getDate() === Math.min(start.getDate(), lastDay);
+
+  if (rule.unit === "day") {
+    return (getDayNumber(date) - getDayNumber(start)) % rule.every === 0;
   }
+  if (rule.unit === "week") {
+    const weeks = getWeekNumber(date) - getWeekNumber(start);
+    return weeks % rule.every === 0 && rule.weekdays.includes(date.getDay());
+  }
+  if (rule.unit === "year") {
+    return months % (rule.every * 12) === 0 && isStartDay;
+  }
+  if (months % rule.every !== 0) {
+    return false;
+  }
+  if (rule.monthMode === "day") {
+    return isStartDay;
+  }
+  if (date.getDay() !== start.getDay()) {
+    return false;
+  }
+  return rule.monthMode === "last"
+    ? date.getDate() + 7 > lastDay
+    : Math.ceil(date.getDate() / 7) === Math.ceil(start.getDate() / 7);
+}
 
-  // В коротком месяце берётся его последний день
-  const monthIndex = month - 1 + (unit === "year" ? step * 12 : step);
-  const lastDay = new Date(year, monthIndex + 1, 0).getDate();
-  return formatInputDate(new Date(year, monthIndex, Math.min(day, lastDay)));
+// Перебирает дни, начиная с указанного, и возвращает первый день повтора
+function findRepeatDate(rule, from) {
+  let date = from;
+  while (!isRepeatDay(rule, date)) {
+    date = addDay(date);
+  }
+  return formatInputDate(date);
+}
+
+// Проверяет, закончился ли повтор по числу раз или по последней дате
+function isFinished({ times, done, until, next }) {
+  return (times > 0 && done >= times) || (until !== "" && next > until);
+}
+
+// Название дня месяца по дню недели, например «4-я среда месяца»
+function describeMonthWeekday(date, mode) {
+  const { name, ending, last } = WEEKDAYS[date.getDay()];
+  const number = mode === "last" ? last : `${Math.ceil(date.getDate() / 7)}${ending}`;
+  return `${number} ${name} месяца`;
+}
+
+// Описывает правило повтора одной строкой
+function describeRepeat(rule) {
+  const unit = REPEAT_UNITS[rule.unit];
+  const start = parseInputDate(rule.start);
+  const parts = [rule.every === 1 ? unit.once : `Раз в ${rule.every} ${unit.short}`];
+
+  if (rule.unit === "week") {
+    parts.push(rule.weekdays.map((day) => WEEKDAYS[day].short).join(", "));
+  }
+  if (rule.unit === "month") {
+    parts.push(
+      rule.monthMode === "day"
+        ? `${start.getDate()} числа`
+        : describeMonthWeekday(start, rule.monthMode).toLowerCase(),
+    );
+  }
+  if (rule.until) {
+    parts.push(`до ${formatDate(rule.until)}`);
+  }
+  if (rule.times) {
+    parts.push(`осталось раз: ${rule.times - rule.done}`);
+  }
+  return parts.join(" · ");
 }
 
 // Переводит дату из ГГГГ-ММ-ДД в привычный вид ДД.ММ.ГГГГ
@@ -164,12 +272,42 @@ function updateCategoryOptions() {
   categorySelect.replaceChildren(...options);
 }
 
-// Показывает поле интервала, только если выбран повтор
+// Заполняет варианты дня месяца по выбранной дате: число, N-й или последний день недели
+function updateMonthModes() {
+  const date = parseInputDate(dateInput.value || getToday());
+  const selected = monthModeSelect.value;
+  const options = [new Option(`${date.getDate()} числа`, "day")];
+
+  if (date.getDate() <= 28) {
+    options.push(new Option(describeMonthWeekday(date, "weekday"), "weekday"));
+  }
+  if (date.getDate() + 7 > getMonthLength(date)) {
+    options.push(new Option(describeMonthWeekday(date, "last"), "last"));
+  }
+  monthModeSelect.replaceChildren(...options);
+
+  if (options.some((option) => option.value === selected)) {
+    monthModeSelect.value = selected;
+  }
+}
+
+// Показывает поле последней даты или количества раз
+function updateEndFields() {
+  untilField.hidden = endSelect.value !== "date";
+  timesField.hidden = endSelect.value !== "times";
+  endError.textContent = "";
+}
+
+// Показывает настройки, нужные для выбранного вида повтора
 function updateRepeatFields() {
   const unit = REPEAT_UNITS[repeatSelect.value];
-  everyField.hidden = !unit;
+  repeatOptions.hidden = !unit;
+  weekdaysField.hidden = repeatSelect.value !== "week";
+  monthModeField.hidden = repeatSelect.value !== "month";
   everyLabel.textContent = unit ? `Раз в сколько ${unit.plural}` : "";
   everyError.textContent = "";
+  updateMonthModes();
+  updateEndFields();
 }
 
 // Возвращает форму в режим добавления с сегодняшней датой
@@ -209,18 +347,48 @@ function readForm() {
   };
 }
 
+// Проверяет, что введено целое число от 1 до 365
+function isRepeatNumber(number) {
+  return Number.isInteger(number) && number >= 1 && number <= 365;
+}
+
 // Читает настройки повтора; при ошибке выводит её и возвращает null
 function readRepeat(start) {
   const every = Number(everyInput.value);
   const today = getToday();
   const yearAgo = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
-  const isEveryValid = Number.isInteger(every) && every >= 1 && every <= 365;
   const isTooOld = start < yearAgo;
 
-  everyError.textContent = isEveryValid ? "" : "Введите целое число от 1 до 365";
+  everyError.textContent = isRepeatNumber(every) ? "" : "Введите целое число от 1 до 365";
   dateError.textContent = isTooOld ? "Повтор можно начать не раньше, чем год назад" : "";
+  endError.textContent = "";
 
-  return isEveryValid && !isTooOld ? { unit: repeatSelect.value, every } : null;
+  if (!isRepeatNumber(every) || isTooOld) {
+    return null;
+  }
+
+  const checked = [...weekdaysField.querySelectorAll("input:checked")];
+  const rule = {
+    unit: repeatSelect.value,
+    every,
+    start,
+    weekdays: checked.length
+      ? checked.map((input) => Number(input.value))
+      : [parseInputDate(start).getDay()],
+    monthMode: monthModeSelect.value,
+    until: endSelect.value === "date" ? untilInput.value : "",
+    times: endSelect.value === "times" ? Number(timesInput.value) : 0,
+  };
+
+  if (endSelect.value === "times" && !isRepeatNumber(rule.times)) {
+    endError.textContent = "Введите количество от 1 до 365";
+    return null;
+  }
+  if (endSelect.value === "date" && !(findRepeatDate(rule, parseInputDate(start)) <= rule.until)) {
+    endError.textContent = "Укажите дату не раньше первого повтора";
+    return null;
+  }
+  return rule;
 }
 
 // Возвращает новый id, который не совпадает с id уже записанных операций
@@ -241,22 +409,23 @@ function applyRegulars() {
 
   regulars.forEach((regular) => {
     const { type, amount, category, note } = regular;
-    let date = getRegularDate(regular);
 
-    while (date <= today) {
-      operations.push({ id: createId(), type, amount, category, date, note });
-      regular.count += 1;
-      date = getRegularDate(regular);
+    while (!isFinished(regular) && regular.next <= today) {
+      operations.push({ id: createId(), type, amount, category, date: regular.next, note });
+      regular.done += 1;
+      regular.next = findRepeatDate(regular, addDay(parseInputDate(regular.next)));
       isAdded = true;
     }
   });
 
+  regulars = regulars.filter((regular) => !isFinished(regular));
   return isAdded;
 }
 
 // Запоминает регулярное правило и сразу создаёт по нему наступившие операции
-function addRegular({ date, ...data }, repeat) {
-  regulars.push({ id: createId(), ...data, ...repeat, start: date, count: 0 });
+function addRegular({ type, amount, category, note }, rule) {
+  const next = findRepeatDate(rule, parseInputDate(rule.start));
+  regulars.push({ id: createId(), type, amount, category, note, ...rule, next, done: 0 });
   applyRegulars();
   updateData();
 }
@@ -402,14 +571,11 @@ function createOperationItem(operation) {
 
 // Создаёт строку списка для одного регулярного правила
 function createRegularItem(regular) {
-  const unit = REPEAT_UNITS[regular.unit];
-  const period = regular.every === 1 ? unit.once : `Раз в ${regular.every} ${unit.short}`;
-
   const info = createNode("div", "operation-info");
   info.append(
     createNode("div", "operation-category", regular.category),
-    createNode("div", "operation-date", period),
-    createNode("div", "operation-date", `Следующая: ${formatDate(getRegularDate(regular))}`),
+    createNode("div", "operation-date", describeRepeat(regular)),
+    createNode("div", "operation-date", `Следующая: ${formatDate(regular.next)}`),
     createNode("div", "operation-note", regular.note),
   );
 
@@ -528,11 +694,11 @@ function handleSubmit(event) {
   if (editingId !== null) {
     saveOperation(data);
   } else if (repeatSelect.value) {
-    const repeat = readRepeat(data.date);
-    if (!repeat) {
+    const rule = readRepeat(data.date);
+    if (!rule) {
       return;
     }
-    addRegular(data, repeat);
+    addRegular(data, rule);
   } else {
     addOperation(data);
   }
@@ -557,6 +723,8 @@ function handleLimitInput() {
 form.addEventListener("submit", handleSubmit);
 typeSelect.addEventListener("change", updateCategoryOptions);
 repeatSelect.addEventListener("change", updateRepeatFields);
+dateInput.addEventListener("input", updateMonthModes);
+endSelect.addEventListener("change", updateEndFields);
 cancelButton.addEventListener("click", resetForm);
 monthInput.addEventListener("input", render);
 limitInput.addEventListener("input", handleLimitInput);

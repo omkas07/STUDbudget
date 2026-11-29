@@ -85,10 +85,43 @@
                 <option value="year">По годам</option>
               </select>
             </div>
-            <div id="every-field" class="field" hidden>
-              <label id="every-label" for="every"></label>
-              <input id="every" type="text" inputmode="numeric" value="1" autocomplete="off" aria-describedby="every-error">
-              <p id="every-error" class="error" aria-live="polite"></p>
+            <div id="repeat-options" class="form" hidden>
+              <div class="field">
+                <label id="every-label" for="every"></label>
+                <input id="every" type="text" inputmode="numeric" value="1" autocomplete="off" aria-describedby="every-error">
+                <p id="every-error" class="error" aria-live="polite"></p>
+              </div>
+              <fieldset id="weekdays-field" class="weekdays">
+                <legend>Дни недели (не отмечены — день из даты)</legend>
+                <label><input type="checkbox" value="1">Пн</label>
+                <label><input type="checkbox" value="2">Вт</label>
+                <label><input type="checkbox" value="3">Ср</label>
+                <label><input type="checkbox" value="4">Чт</label>
+                <label><input type="checkbox" value="5">Пт</label>
+                <label><input type="checkbox" value="6">Сб</label>
+                <label><input type="checkbox" value="0">Вс</label>
+              </fieldset>
+              <div id="month-mode-field" class="field">
+                <label for="month-mode">В какой день месяца</label>
+                <select id="month-mode"></select>
+              </div>
+              <div class="field">
+                <label for="end">Закончить повтор</label>
+                <select id="end">
+                  <option value="">Никогда</option>
+                  <option value="date">В выбранную дату</option>
+                  <option value="times">После нескольких раз</option>
+                </select>
+              </div>
+              <div id="until-field" class="field">
+                <label for="until">Последний день повтора</label>
+                <input id="until" type="date" aria-describedby="end-error">
+              </div>
+              <div id="times-field" class="field">
+                <label for="times">Сколько раз всего</label>
+                <input id="times" type="text" inputmode="numeric" autocomplete="off" aria-describedby="end-error">
+              </div>
+              <p id="end-error" class="error" aria-live="polite"></p>
             </div>
           </div>
           <div class="actions">
