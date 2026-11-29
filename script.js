@@ -74,6 +74,19 @@ const categoryRows = document.getElementById("category-rows");
 const chart = document.getElementById("chart");
 const legend = document.getElementById("legend");
 const themeButton = document.getElementById("theme-button");
+const mainTab = document.getElementById("tab-main");
+const historyTab = document.getElementById("tab-history");
+const mainView = document.getElementById("main-view");
+const historyView = document.getElementById("history-view");
+const historyFrom = document.getElementById("history-from");
+const historyTo = document.getElementById("history-to");
+const historyType = document.getElementById("history-type");
+const historyOpening = document.getElementById("history-opening");
+const historyIncome = document.getElementById("history-income");
+const historyExpense = document.getElementById("history-expense");
+const historyClosing = document.getElementById("history-closing");
+const historyEmpty = document.getElementById("history-empty");
+const historyDays = document.getElementById("history-days");
 
 let operations = loadList(STORAGE_KEY);
 let regulars = loadList(REGULAR_KEY).filter((regular) => regular.next);
@@ -593,9 +606,14 @@ function renderRegulars() {
   regularList.replaceChildren(...regulars.map(createRegularItem));
 }
 
+// Порядок сортировки: сначала новые даты, внутри даты — новые записи
+function compareNewestFirst(a, b) {
+  return b.date.localeCompare(a.date) || b.id - a.id;
+}
+
 // Выводит список операций (новые даты сверху) или подсказку, если он пуст
 function renderList(list) {
-  const sorted = [...list].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+  const sorted = [...list].sort(compareNewestFirst);
   operationList.replaceChildren(...sorted.map(createOperationItem));
 
   listEmpty.hidden = list.length > 0;
@@ -670,7 +688,79 @@ function renderExpenseReport(categories, total) {
   renderChart(categories, total);
 }
 
-// Перерисовывает все части страницы по операциям выбранного месяца
+// Отбирает операции за период; пустая граница означает «без ограничения»
+function filterByPeriod(list, from, to) {
+  return list.filter(({ date }) => (!from || date >= from) && (!to || date <= to));
+}
+
+// Создаёт блок выписки за один день с остатком на конец этого дня
+function createHistoryDay(date, dayOperations) {
+  const title = parseInputDate(date).toLocaleDateString("ru-RU", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  const { balance } = calcTotals(filterByPeriod(operations, "", date));
+
+  const list = createNode("ul", "operation-list");
+  dayOperations.forEach((operation) => {
+    const info = createNode("div", "operation-info");
+    info.append(
+      createNode("div", "operation-category", operation.category),
+      createNode("div", "operation-note", operation.note),
+    );
+    const item = createNode("li", "operation");
+    item.append(info, createAmount(operation));
+    list.append(item);
+  });
+
+  const day = createNode("section", "history-day");
+  day.append(
+    createNode("h3", "", title),
+    createNode("p", "history-balance", `Остаток на конец дня: ${formatMoney(balance)}`),
+    list,
+  );
+  return day;
+}
+
+// Выводит выписку за выбранный период: остатки, обороты и операции по дням
+function renderHistory() {
+  const from = historyFrom.value;
+  const to = historyTo.value;
+  const isWrongPeriod = from !== "" && to !== "" && from > to;
+  const period = isWrongPeriod ? [] : filterByPeriod(operations, from, to);
+  const earlier = from && !isWrongPeriod ? operations.filter(({ date }) => date < from) : [];
+  const opening = calcTotals(earlier).balance;
+  const totals = calcTotals(period);
+
+  historyOpening.textContent = formatMoney(opening);
+  historyIncome.textContent = formatMoney(totals.income);
+  historyExpense.textContent = formatMoney(totals.expense);
+  historyClosing.textContent = formatMoney(roundMoney(opening + totals.balance));
+
+  const shown = period
+    .filter(({ type }) => !historyType.value || type === historyType.value)
+    .sort(compareNewestFirst);
+  const dates = [...new Set(shown.map(({ date }) => date))];
+  historyDays.replaceChildren(
+    ...dates.map((date) => createHistoryDay(date, shown.filter((item) => item.date === date))),
+  );
+
+  historyEmpty.hidden = shown.length > 0;
+  historyEmpty.textContent = isWrongPeriod
+    ? "Начальная дата позже конечной."
+    : "За выбранный период операций нет.";
+}
+
+// Открывает вкладку «Главная» или «История»
+function showTab(isHistory) {
+  mainView.hidden = isHistory;
+  historyView.hidden = !isHistory;
+  mainTab.setAttribute("aria-pressed", String(!isHistory));
+  historyTab.setAttribute("aria-pressed", String(isHistory));
+}
+
+// Перерисовывает все части страницы: главную по выбранному месяцу и выписку
 function render() {
   const monthOperations = filterByMonth(operations, getSelectedMonth());
   const totals = calcTotals(monthOperations);
@@ -680,6 +770,7 @@ function render() {
   renderLimit(totals.expense);
   renderExpenseReport(groupByCategory(monthOperations), totals.expense);
   renderRegulars();
+  renderHistory();
 }
 
 // Обрабатывает отправку формы: сохраняет изменения, добавляет операцию или регулярную операцию
@@ -729,6 +820,11 @@ cancelButton.addEventListener("click", resetForm);
 monthInput.addEventListener("input", render);
 limitInput.addEventListener("input", handleLimitInput);
 themeButton.addEventListener("click", toggleTheme);
+mainTab.addEventListener("click", () => showTab(false));
+historyTab.addEventListener("click", () => showTab(true));
+historyFrom.addEventListener("input", renderHistory);
+historyTo.addEventListener("input", renderHistory);
+historyType.addEventListener("input", renderHistory);
 
 applyTheme(localStorage.getItem(THEME_KEY));
 monthInput.value = getToday().slice(0, 7);

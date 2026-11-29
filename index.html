@@ -12,7 +12,12 @@
     <button id="theme-button" type="button" class="button button-secondary">Тёмная тема</button>
   </header>
 
-  <main class="layout">
+  <nav class="tabs">
+    <button id="tab-main" type="button" class="button button-secondary" aria-pressed="true">Главная</button>
+    <button id="tab-history" type="button" class="button button-secondary" aria-pressed="false">История</button>
+  </nav>
+
+  <main id="main-view" class="layout">
     <div class="column">
       <section class="card settings">
         <div class="field">
@@ -166,6 +171,50 @@
       </section>
     </div>
   </main>
+
+  <section id="history-view" class="history card" hidden>
+    <h2>Выписка</h2>
+    <div class="settings">
+      <div class="field">
+        <label for="history-from">С даты (пусто — с начала)</label>
+        <input id="history-from" type="date">
+      </div>
+      <div class="field">
+        <label for="history-to">По дату (пусто — до конца)</label>
+        <input id="history-to" type="date">
+      </div>
+      <div class="field">
+        <label for="history-type">Показывать</label>
+        <select id="history-type">
+          <option value="">Все операции</option>
+          <option value="income">Только доходы</option>
+          <option value="expense">Только расходы</option>
+        </select>
+      </div>
+    </div>
+
+    <dl class="totals history-totals">
+      <div class="total">
+        <dt>Остаток на начало</dt>
+        <dd id="history-opening"></dd>
+      </div>
+      <div class="total">
+        <dt>Поступления</dt>
+        <dd id="history-income" class="income"></dd>
+      </div>
+      <div class="total">
+        <dt>Списания</dt>
+        <dd id="history-expense" class="expense"></dd>
+      </div>
+      <div class="total">
+        <dt>Остаток на конец</dt>
+        <dd id="history-closing"></dd>
+      </div>
+    </dl>
+
+    <p id="history-empty" class="empty-message" hidden></p>
+    <div id="history-days"></div>
+  </section>
 
   <script src="script.js"></script>
 </body>

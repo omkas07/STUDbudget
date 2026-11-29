@@ -72,9 +72,41 @@ h2 {
 }
 
 .page-header,
-.layout {
+.tabs,
+.layout,
+.history {
   max-width: 1100px;
   margin: 0 auto;
+}
+
+.tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.tabs .button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+
+.totals.history-totals {
+  margin: 16px 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.history-day h3 {
+  margin: 16px 0 0;
+  font-size: 1rem;
+}
+
+.history-balance {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.85rem;
 }
 
 .page-header {
