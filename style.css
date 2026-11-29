@@ -10,7 +10,7 @@
   --income: #15803d;
   --expense: #c62828;
   --warning-bg: #fdeaea;
-  /* Цвета категорий расходов по порядку; 7 и 8 — запас для новых категорий */
+  /* Цвета категорий по порядку в списке; 7 и 8 — запас для новых категорий */
   --chart-1: #257de0;
   --chart-2: #f47230;
   --chart-3: #00b894;
@@ -190,6 +190,13 @@ h2 {
 .empty-message {
   margin: 0;
   color: var(--muted);
+}
+
+.reports {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
+  gap: 16px;
+  align-items: start;
 }
 
 .category-table {

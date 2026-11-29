@@ -149,26 +149,49 @@
         <ul id="operation-list" class="operation-list"></ul>
       </section>
 
-      <section class="card">
-        <h2>Расходы по категориям</h2>
-        <p id="report-empty" class="empty-message" hidden>За выбранный месяц расходов нет — диаграмму строить не из чего.</p>
-        <div id="report-content">
-          <table class="category-table">
-            <thead>
-              <tr>
-                <th scope="col">Категория</th>
-                <th scope="col">Сумма</th>
-                <th scope="col">Доля</th>
-              </tr>
-            </thead>
-            <tbody id="category-rows"></tbody>
-          </table>
-          <div class="chart-area">
-            <div id="chart" class="chart" role="img" aria-label="Круговая диаграмма расходов по категориям"></div>
-            <ul id="legend" class="legend"></ul>
+      <div class="reports">
+        <section class="card">
+          <h2>Расходы по категориям</h2>
+          <p id="expense-report-empty" class="empty-message" hidden>За выбранный месяц расходов нет — диаграмму строить не из чего.</p>
+          <div id="expense-report-content">
+            <table class="category-table">
+              <thead>
+                <tr>
+                  <th scope="col">Категория</th>
+                  <th scope="col">Сумма</th>
+                  <th scope="col">Доля</th>
+                </tr>
+              </thead>
+              <tbody id="expense-rows"></tbody>
+            </table>
+            <div class="chart-area">
+              <div id="expense-chart" class="chart" role="img" aria-label="Круговая диаграмма расходов по категориям"></div>
+              <ul id="expense-legend" class="legend"></ul>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+
+        <section class="card">
+          <h2>Доходы по категориям</h2>
+          <p id="income-report-empty" class="empty-message" hidden>За выбранный месяц доходов нет — диаграмму строить не из чего.</p>
+          <div id="income-report-content">
+            <table class="category-table">
+              <thead>
+                <tr>
+                  <th scope="col">Категория</th>
+                  <th scope="col">Сумма</th>
+                  <th scope="col">Доля</th>
+                </tr>
+              </thead>
+              <tbody id="income-rows"></tbody>
+            </table>
+            <div class="chart-area">
+              <div id="income-chart" class="chart" role="img" aria-label="Круговая диаграмма доходов по категориям"></div>
+              <ul id="income-legend" class="legend"></ul>
+            </div>
+          </div>
+        </section>
+      </div>
     </div>
   </main>
 

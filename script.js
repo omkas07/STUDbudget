@@ -68,11 +68,7 @@ const limitStatus = document.getElementById("limit-status");
 const limitWarning = document.getElementById("limit-warning");
 const listEmpty = document.getElementById("list-empty");
 const operationList = document.getElementById("operation-list");
-const reportEmpty = document.getElementById("report-empty");
-const reportContent = document.getElementById("report-content");
-const categoryRows = document.getElementById("category-rows");
-const chart = document.getElementById("chart");
-const legend = document.getElementById("legend");
+const reports = { expense: findReport("expense"), income: findReport("income") };
 const themeButton = document.getElementById("theme-button");
 const mainTab = document.getElementById("tab-main");
 const historyTab = document.getElementById("tab-history");
@@ -515,12 +511,12 @@ function calcTotals(list) {
   };
 }
 
-// Складывает расходы по категориям и сортирует по убыванию суммы
-function groupByCategory(list) {
+// Складывает расходы или доходы по категориям и сортирует по убыванию суммы
+function groupByCategory(list, type) {
   const sums = {};
 
   list
-    .filter((operation) => operation.type === "expense")
+    .filter((operation) => operation.type === type)
     .forEach((operation) => {
       sums[operation.category] = roundMoney((sums[operation.category] || 0) + operation.amount);
     });
@@ -530,9 +526,9 @@ function groupByCategory(list) {
     .sort((a, b) => b.sum - a.sum);
 }
 
-// Возвращает цвет категории: переменная --chart-N по её номеру в списке расходов
-function getCategoryColor(name) {
-  return `var(--chart-${CATEGORIES.expense.indexOf(name) + 1}, var(--muted))`;
+// Возвращает цвет категории: переменная --chart-N по её номеру в списке категорий
+function getCategoryColor(type, name) {
+  return `var(--chart-${CATEGORIES[type].indexOf(name) + 1}, var(--muted))`;
 }
 
 // Создаёт элемент с классом и безопасно записанным текстом
@@ -643,8 +639,19 @@ function renderLimit(expense) {
   totalsSection.classList.toggle("over-limit", isOver);
 }
 
-// Выводит таблицу категорий: сумма и доля от всех расходов
-function renderCategories(categories, total) {
+// Находит элементы блока с диаграммой расходов или доходов
+function findReport(type) {
+  return {
+    empty: document.getElementById(`${type}-report-empty`),
+    content: document.getElementById(`${type}-report-content`),
+    rows: document.getElementById(`${type}-rows`),
+    chart: document.getElementById(`${type}-chart`),
+    legend: document.getElementById(`${type}-legend`),
+  };
+}
+
+// Выводит таблицу категорий: сумма и доля от общей суммы
+function renderCategories(type, categories, total) {
   const rows = categories.map(({ name, sum }) => {
     const row = document.createElement("tr");
     row.append(
@@ -654,38 +661,39 @@ function renderCategories(categories, total) {
     );
     return row;
   });
-  categoryRows.replaceChildren(...rows);
+  reports[type].rows.replaceChildren(...rows);
 }
 
 // Рисует круговую диаграмму через conic-gradient и легенду к ней
-function renderChart(categories, total) {
+function renderChart(type, categories, total) {
   let start = 0;
   const sectors = categories.map(({ name, sum }) => {
     const end = start + (sum / total) * 100;
-    const sector = `${getCategoryColor(name)} ${start}% ${end}%`;
+    const sector = `${getCategoryColor(type, name)} ${start}% ${end}%`;
     start = end;
     return sector;
   });
-  chart.style.background = `conic-gradient(${sectors.join(", ")})`;
+  reports[type].chart.style.background = `conic-gradient(${sectors.join(", ")})`;
 
   const items = categories.map(({ name }) => {
     const marker = createNode("span", "legend-color");
-    marker.style.background = getCategoryColor(name);
+    marker.style.background = getCategoryColor(type, name);
 
     const item = document.createElement("li");
     item.append(marker, createNode("span", "", name));
     return item;
   });
-  legend.replaceChildren(...items);
+  reports[type].legend.replaceChildren(...items);
 }
 
-// Показывает категории с диаграммой или сообщение, что расходов нет
-function renderExpenseReport(categories, total) {
-  const hasExpenses = categories.length > 0;
-  reportEmpty.hidden = hasExpenses;
-  reportContent.hidden = !hasExpenses;
-  renderCategories(categories, total);
-  renderChart(categories, total);
+// Показывает категории с диаграммой или сообщение, что расходов (доходов) нет
+function renderReport(type, list, total) {
+  const categories = groupByCategory(list, type);
+  const hasData = categories.length > 0;
+  reports[type].empty.hidden = hasData;
+  reports[type].content.hidden = !hasData;
+  renderCategories(type, categories, total);
+  renderChart(type, categories, total);
 }
 
 // Отбирает операции за период; пустая граница означает «без ограничения»
@@ -768,7 +776,8 @@ function render() {
   renderList(monthOperations);
   renderTotals(totals);
   renderLimit(totals.expense);
-  renderExpenseReport(groupByCategory(monthOperations), totals.expense);
+  renderReport("expense", monthOperations, totals.expense);
+  renderReport("income", monthOperations, totals.income);
   renderRegulars();
   renderHistory();
 }
