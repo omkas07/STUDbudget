@@ -42,6 +42,8 @@ const typeSelect = document.getElementById("type");
 const amountInput = document.getElementById("amount");
 const amountError = document.getElementById("amount-error");
 const categorySelect = document.getElementById("category");
+const customField = document.getElementById("custom-field");
+const customInput = document.getElementById("custom-name");
 const dateInput = document.getElementById("date");
 const dateError = document.getElementById("date-error");
 const noteInput = document.getElementById("note");
@@ -319,6 +321,17 @@ function parseAmount(text) {
 function updateCategoryOptions() {
   const options = CATEGORIES[typeSelect.value].map((name) => new Option(name));
   categorySelect.replaceChildren(...options);
+  updateCustomField();
+}
+
+// Показывает поле своего названия, только если выбрана категория «Другое»
+function updateCustomField() {
+  customField.hidden = categorySelect.value !== "Другое";
+}
+
+// Название для списков: у «Другое» добавляется своё название, если оно задано
+function getCategoryTitle({ category, customName }) {
+  return customName ? `${category}: ${customName}` : category;
 }
 
 // Заполняет варианты дня месяца по выбранной дате: число, N-й или последний день недели
@@ -391,6 +404,7 @@ function readForm() {
     type: typeSelect.value,
     amount,
     category: categorySelect.value,
+    customName: categorySelect.value === "Другое" ? customInput.value.trim() : "",
     date,
     note: noteInput.value.trim(),
   };
@@ -457,10 +471,11 @@ function applyRegulars() {
   let isAdded = false;
 
   regulars.forEach((regular) => {
-    const { type, amount, category, note } = regular;
+    const { type, amount, category, customName, note } = regular;
 
     while (!isFinished(regular) && regular.next <= today) {
-      operations.push({ id: createId(), type, amount, category, date: regular.next, note });
+      const date = regular.next;
+      operations.push({ id: createId(), type, amount, category, customName, date, note });
       regular.done += 1;
       regular.next = findRepeatDate(regular, addDay(parseInputDate(regular.next)));
       isAdded = true;
@@ -472,9 +487,9 @@ function applyRegulars() {
 }
 
 // Запоминает регулярное правило и сразу создаёт по нему наступившие операции
-function addRegular({ type, amount, category, note }, rule) {
+function addRegular({ type, amount, category, customName, note }, rule) {
   const next = findRepeatDate(rule, parseInputDate(rule.start));
-  regulars.push({ id: createId(), type, amount, category, note, ...rule, next, done: 0 });
+  regulars.push({ id: createId(), type, amount, category, customName, note, ...rule, next, done: 0 });
   applyRegulars();
   updateData();
 }
@@ -493,6 +508,8 @@ function startEdit(id) {
   typeSelect.value = operation.type;
   updateCategoryOptions();
   categorySelect.value = operation.category;
+  updateCustomField();
+  customInput.value = operation.customName || "";
   amountInput.value = operation.amount;
   dateInput.value = operation.date;
   noteInput.value = operation.note;
@@ -602,7 +619,7 @@ function createAmount({ type, amount }) {
 function createOperationItem(operation) {
   const info = createNode("div", "operation-info");
   info.append(
-    createNode("div", "operation-category", operation.category),
+    createNode("div", "operation-category", getCategoryTitle(operation)),
     createNode("div", "operation-date", formatDate(operation.date)),
     createNode("div", "operation-note", operation.note),
   );
@@ -622,7 +639,7 @@ function createOperationItem(operation) {
 function createRegularItem(regular) {
   const info = createNode("div", "operation-info");
   info.append(
-    createNode("div", "operation-category", regular.category),
+    createNode("div", "operation-category", getCategoryTitle(regular)),
     createNode("div", "operation-date", describeRepeat(regular)),
     createNode("div", "operation-date", `Следующая: ${formatDate(regular.next)}`),
     createNode("div", "operation-note", regular.note),
@@ -757,7 +774,7 @@ function createHistoryDay(date, dayOperations) {
   dayOperations.forEach((operation) => {
     const info = createNode("div", "operation-info");
     info.append(
-      createNode("div", "operation-category", operation.category),
+      createNode("div", "operation-category", getCategoryTitle(operation)),
       createNode("div", "operation-note", operation.note),
     );
     const item = createNode("li", "operation");
@@ -828,7 +845,7 @@ function createStatementRow(operation) {
   const row = document.createElement("tr");
   row.append(
     createNode("td", "", formatDate(operation.date)),
-    createNode("td", "", operation.category),
+    createNode("td", "", getCategoryTitle(operation)),
     createNode("td", "", operation.note),
     amount,
   );
@@ -1042,6 +1059,7 @@ function handleLimitInput() {
 
 form.addEventListener("submit", handleSubmit);
 typeSelect.addEventListener("change", updateCategoryOptions);
+categorySelect.addEventListener("change", updateCustomField);
 repeatSelect.addEventListener("change", updateRepeatFields);
 dateInput.addEventListener("input", updateMonthModes);
 endSelect.addEventListener("change", updateEndFields);
