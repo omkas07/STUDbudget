@@ -350,6 +350,23 @@
 
   <section id="calendar-view" class="history card" hidden>
     <h2>Календарь</h2>
+    <h3>Доходы за год: <span id="year-income-total" class="income"></span></h3>
+    <div id="year-income" class="heat-graph graph-income"></div>
+    <div class="heat-legend graph-income">
+      Меньше
+      <span class="heat-square level-0"></span><span class="heat-square level-1"></span><span class="heat-square level-2"></span><span class="heat-square level-3"></span><span class="heat-square level-4"></span>
+      Больше
+    </div>
+    <h3>Расходы за год: <span id="year-expense-total" class="expense"></span></h3>
+    <div id="year-expense" class="heat-graph graph-expense"></div>
+    <div class="heat-legend graph-expense">
+      Меньше
+      <span class="heat-square level-0"></span><span class="heat-square level-1"></span><span class="heat-square level-2"></span><span class="heat-square level-3"></span><span class="heat-square level-4"></span>
+      Больше
+    </div>
+    <p class="empty-message">Квадратик — день, столбик — неделя с понедельника по воскресенье. Наведите курсор, чтобы увидеть сумму, или нажмите на квадратик. На телефоне видны последние 18 недель, а сумма в заголовке посчитана за весь график (53 недели).</p>
+
+    <h3>Месяц подробно</h3>
     <div class="field">
       <label for="calendar-month">Месяц</label>
       <input id="calendar-month" type="month">

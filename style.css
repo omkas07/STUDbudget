@@ -10,6 +10,7 @@
   --income: #15803d;
   --expense: #c62828;
   --warning-bg: #fdeaea;
+  --heat-empty: #ebedf0;
   /* Цвета категорий по порядку в списке; 7 и 8 — запас для новых категорий */
   --chart-1: #257de0;
   --chart-2: #f47230;
@@ -33,6 +34,7 @@
   --income: #53c556;
   --expense: #ff7b72;
   --warning-bg: #3a1f22;
+  --heat-empty: #2d333d;
   --chart-1: #338ced;
   --chart-2: #e76624;
   --chart-3: #00a888;
@@ -455,6 +457,67 @@ select {
   font-size: 0.85rem;
 }
 
+/* График за год из квадратиков: столбик — неделя */
+.heat-graph {
+  display: flex;
+  gap: 3px;
+  overflow: hidden;
+}
+
+.heat-week {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.heat-month {
+  height: 1.1rem;
+  color: var(--muted);
+  font-size: 0.7rem;
+  white-space: nowrap;
+}
+
+.heat-square {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  background: var(--heat-empty);
+  border: none;
+  border-radius: 2px;
+  cursor: pointer;
+}
+
+.heat-square:disabled {
+  visibility: hidden;
+}
+
+.graph-income .level-1 { background: #9be9a8; }
+.graph-income .level-2 { background: #40c463; }
+.graph-income .level-3 { background: #2c8f43; }
+.graph-income .level-4 { background: #19592b; }
+.graph-expense .level-1 { background: #ffbcb6; }
+.graph-expense .level-2 { background: #fa6e66; }
+.graph-expense .level-3 { background: #cb2b2b; }
+.graph-expense .level-4 { background: #861318; }
+
+.heat-legend {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.heat-legend .heat-square {
+  width: 12px;
+  cursor: default;
+}
+
 .calendar {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
@@ -519,6 +582,11 @@ select {
 
   .calendar {
     gap: 2px;
+  }
+
+  /* На узком экране — только последние 18 недель, чтобы квадратики не стали точками */
+  .heat-week:nth-last-child(n + 19) {
+    display: none;
   }
 
   .day-half {
