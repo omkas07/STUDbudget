@@ -257,6 +257,19 @@ select {
   font: inherit;
 }
 
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.checkbox input {
+  flex: none;
+  width: 18px;
+  min-height: 18px;
+  margin: 0;
+}
+
 .error {
   margin: 0;
   color: var(--expense);

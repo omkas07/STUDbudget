@@ -3,6 +3,7 @@
 const STORAGE_KEY = "budget_umirzakov";
 const LIMIT_KEY = "limit_umirzakov";
 const THEME_KEY = "theme_umirzakov";
+const REGULAR_KEY = "regular_umirzakov";
 
 const CATEGORIES = {
   income: ["Стипендия", "Подработка", "Помощь семьи", "Другое"],
@@ -18,6 +19,10 @@ const categorySelect = document.getElementById("category");
 const dateInput = document.getElementById("date");
 const dateError = document.getElementById("date-error");
 const noteInput = document.getElementById("note");
+const regularField = document.getElementById("regular-field");
+const regularInput = document.getElementById("regular");
+const regularSection = document.getElementById("regular-section");
+const regularList = document.getElementById("regular-list");
 const submitButton = document.getElementById("submit-button");
 const cancelButton = document.getElementById("cancel-button");
 const monthInput = document.getElementById("month");
@@ -38,23 +43,25 @@ const chart = document.getElementById("chart");
 const legend = document.getElementById("legend");
 const themeButton = document.getElementById("theme-button");
 
-let operations = loadOperations();
+let operations = loadList(STORAGE_KEY);
+let regulars = loadList(REGULAR_KEY);
 let limit = loadLimit();
 let editingId = null;
 
-// Читает операции из localStorage; если там пусто или битый JSON, возвращает пустой массив
-function loadOperations() {
+// Читает массив из localStorage; если там пусто или битый JSON, возвращает пустой массив
+function loadList(key) {
   try {
-    const data = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    const data = JSON.parse(localStorage.getItem(key));
     return Array.isArray(data) ? data : [];
   } catch (error) {
     return [];
   }
 }
 
-// Сохраняет массив операций в localStorage в виде JSON-строки
-function saveOperations() {
+// Сохраняет операции и регулярные правила в localStorage в виде JSON-строк
+function saveData() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(operations));
+  localStorage.setItem(REGULAR_KEY, JSON.stringify(regulars));
 }
 
 // Читает лимит из localStorage; 0 означает, что лимит не задан
@@ -98,6 +105,21 @@ function getSelectedMonth() {
   return monthInput.value || getToday().slice(0, 7);
 }
 
+// Возвращает дату с нужным числом в месяце; в коротком месяце — его последний день
+function getDateInMonth(month, day) {
+  const [year, monthNumber] = month.split("-").map(Number);
+  const lastDay = new Date(year, monthNumber, 0).getDate();
+  return `${month}-${String(Math.min(day, lastDay)).padStart(2, "0")}`;
+}
+
+// Возвращает следующий месяц в формате ГГГГ-ММ
+function getNextMonth(month) {
+  const [year, monthNumber] = month.split("-").map(Number);
+  return monthNumber === 12
+    ? `${year + 1}-01`
+    : `${year}-${String(monthNumber + 1).padStart(2, "0")}`;
+}
+
 // Переводит дату из ГГГГ-ММ-ДД в привычный вид ДД.ММ.ГГГГ
 function formatDate(date) {
   return date.split("-").reverse().join(".");
@@ -135,6 +157,7 @@ function resetForm() {
   formTitle.textContent = "Новая операция";
   submitButton.textContent = "Добавить";
   cancelButton.hidden = true;
+  regularField.hidden = false;
   updateCategoryOptions();
 }
 
@@ -143,11 +166,17 @@ function readForm() {
   const amount = parseAmount(amountInput.value);
   const isAmountValid = amount > 0;
   const date = dateInput.value;
+  const today = getToday();
+  const yearAgo = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
+  const isTooOld = regularInput.checked && date < yearAgo;
 
   amountError.textContent = isAmountValid ? "" : "Введите положительное число, например 1500";
-  dateError.textContent = date ? "" : "Укажите дату";
+  dateError.textContent = isTooOld ? "Повтор можно начать не раньше, чем год назад" : "";
+  if (!date) {
+    dateError.textContent = "Укажите дату";
+  }
 
-  if (!isAmountValid || !date) {
+  if (!isAmountValid || !date || isTooOld) {
     return null;
   }
 
@@ -160,9 +189,52 @@ function readForm() {
   };
 }
 
+// Возвращает новый id, который не совпадает с id уже записанных операций
+function createId() {
+  return operations.reduce((id, operation) => Math.max(id, operation.id + 1), Date.now());
+}
+
 // Добавляет новую операцию в массив
 function addOperation(data) {
-  operations.push({ id: Date.now(), ...data });
+  operations.push({ id: createId(), ...data });
+  updateData();
+}
+
+// Создаёт операции по регулярным правилам, число которых уже наступило
+function applyRegulars() {
+  const today = getToday();
+  let isAdded = false;
+
+  regulars.forEach((regular) => {
+    const { type, amount, category, note, day } = regular;
+    let date = getDateInMonth(regular.nextMonth, day);
+
+    while (date <= today) {
+      operations.push({ id: createId(), type, amount, category, date, note });
+      regular.nextMonth = getNextMonth(regular.nextMonth);
+      date = getDateInMonth(regular.nextMonth, day);
+      isAdded = true;
+    }
+  });
+
+  return isAdded;
+}
+
+// Запоминает регулярное правило и сразу создаёт по нему наступившие операции
+function addRegular({ date, ...data }) {
+  regulars.push({
+    id: createId(),
+    ...data,
+    day: Number(date.slice(8)),
+    nextMonth: date.slice(0, 7),
+  });
+  applyRegulars();
+  updateData();
+}
+
+// Отменяет повтор; уже созданные операции остаются в списке
+function deleteRegular(id) {
+  regulars = regulars.filter((regular) => regular.id !== id);
   updateData();
 }
 
@@ -180,6 +252,7 @@ function startEdit(id) {
   formTitle.textContent = "Редактирование операции";
   submitButton.textContent = "Сохранить";
   cancelButton.hidden = false;
+  regularField.hidden = true;
   amountInput.focus();
 }
 
@@ -200,9 +273,9 @@ function deleteOperation(id) {
   updateData();
 }
 
-// Сохраняет данные и перерисовывает страницу после любого изменения операций
+// Сохраняет данные и перерисовывает страницу после любого изменения
 function updateData() {
-  saveOperations();
+  saveData();
   render();
 }
 
@@ -267,22 +340,24 @@ function createButton(text, onClick) {
   return button;
 }
 
+// Создаёт блок суммы: доход зелёный со знаком «+», расход красный со знаком «−»
+function createAmount({ type, amount }) {
+  const isIncome = type === "income";
+  const sign = isIncome ? "+" : "−";
+  return createNode(
+    "div",
+    `operation-amount ${isIncome ? "income" : "expense"}`,
+    sign + formatMoney(amount),
+  );
+}
+
 // Создаёт строку списка для одной операции
 function createOperationItem(operation) {
-  const isIncome = operation.type === "income";
-  const sign = isIncome ? "+" : "−";
-
   const info = createNode("div", "operation-info");
   info.append(
     createNode("div", "operation-category", operation.category),
     createNode("div", "operation-date", formatDate(operation.date)),
     createNode("div", "operation-note", operation.note),
-  );
-
-  const amount = createNode(
-    "div",
-    `operation-amount ${isIncome ? "income" : "expense"}`,
-    sign + formatMoney(operation.amount),
   );
 
   const actions = createNode("div", "actions");
@@ -292,8 +367,34 @@ function createOperationItem(operation) {
   );
 
   const item = createNode("li", "operation");
-  item.append(info, amount, actions);
+  item.append(info, createAmount(operation), actions);
   return item;
+}
+
+// Создаёт строку списка для одного регулярного правила
+function createRegularItem(regular) {
+  const nextDate = getDateInMonth(regular.nextMonth, regular.day);
+
+  const info = createNode("div", "operation-info");
+  info.append(
+    createNode("div", "operation-category", regular.category),
+    createNode("div", "operation-date", `Каждый месяц, ${regular.day} числа`),
+    createNode("div", "operation-date", `Следующая: ${formatDate(nextDate)}`),
+    createNode("div", "operation-note", regular.note),
+  );
+
+  const actions = createNode("div", "actions");
+  actions.append(createButton("Отменить повтор", () => deleteRegular(regular.id)));
+
+  const item = createNode("li", "operation");
+  item.append(info, createAmount(regular), actions);
+  return item;
+}
+
+// Выводит регулярные правила; если их нет, блок скрыт
+function renderRegulars() {
+  regularSection.hidden = regulars.length === 0;
+  regularList.replaceChildren(...regulars.map(createRegularItem));
 }
 
 // Выводит список операций (новые даты сверху) или подсказку, если он пуст
@@ -382,9 +483,10 @@ function render() {
   renderTotals(totals);
   renderLimit(totals.expense);
   renderExpenseReport(groupByCategory(monthOperations), totals.expense);
+  renderRegulars();
 }
 
-// Обрабатывает отправку формы: добавляет новую операцию или сохраняет изменённую
+// Обрабатывает отправку формы: сохраняет изменения, добавляет операцию или регулярную операцию
 function handleSubmit(event) {
   event.preventDefault();
   const data = readForm();
@@ -393,10 +495,12 @@ function handleSubmit(event) {
     return;
   }
 
-  if (editingId === null) {
-    addOperation(data);
-  } else {
+  if (editingId !== null) {
     saveOperation(data);
+  } else if (regularInput.checked) {
+    addRegular(data);
+  } else {
+    addOperation(data);
   }
   resetForm();
 }
@@ -427,4 +531,7 @@ applyTheme(localStorage.getItem(THEME_KEY));
 monthInput.value = getToday().slice(0, 7);
 limitInput.value = limit || "";
 resetForm();
+if (applyRegulars()) {
+  saveData();
+}
 render();

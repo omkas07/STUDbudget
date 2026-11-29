@@ -74,11 +74,20 @@
             <label for="note">Комментарий</label>
             <input id="note" type="text" maxlength="200" autocomplete="off" placeholder="Необязательно">
           </div>
+          <label id="regular-field" class="checkbox">
+            <input id="regular" type="checkbox">
+            Повторять каждый месяц в это число
+          </label>
           <div class="actions">
             <button id="submit-button" type="submit" class="button">Добавить</button>
             <button id="cancel-button" type="button" class="button button-secondary" hidden>Отмена</button>
           </div>
         </form>
+      </section>
+
+      <section id="regular-section" class="card" hidden>
+        <h2>Регулярные операции</h2>
+        <ul id="regular-list" class="operation-list"></ul>
       </section>
     </div>
 
