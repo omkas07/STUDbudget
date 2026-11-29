@@ -6,7 +6,6 @@ const THEME_KEY = "theme_umirzakov";
 const REGULAR_KEY = "regular_umirzakov";
 // Адрес локального сервера ассистента из папки assistant
 const ASSISTANT_URL = "http://127.0.0.1:8765";
-const VOICE_BUTTON_TEXT = "🎤 Сказать голосом";
 const MAX_RECORDING_MS = 60000;
 
 const CATEGORIES = {
@@ -145,6 +144,10 @@ const chatForm = document.getElementById("chat-form");
 const chatInput = document.getElementById("chat-input");
 const chatButton = document.getElementById("chat-button");
 const voiceButton = document.getElementById("voice-button");
+const recordingBar = document.getElementById("recording-bar");
+const recordTime = document.getElementById("record-time");
+const recordCancel = document.getElementById("record-cancel");
+const recordSend = document.getElementById("record-send");
 
 // Вкладки: кнопка и то, что она открывает
 const tabs = [
@@ -162,6 +165,7 @@ let editingId = null;
 let selectedDate = "";
 let chatHistory = [];
 let recorder = null;
+let shouldSendRecording = false;
 
 // Читает массив из localStorage; если там пусто или битый JSON, возвращает пустой массив
 function loadList(key) {
@@ -1118,26 +1122,49 @@ function renderCalendar() {
   renderDayDetails(month);
 }
 
-// Добавляет сообщение в окно чата; текст выводится без разбора HTML
+// Прокручивает чат к последнему сообщению
+function scrollChat() {
+  chatLog.scrollTop = chatLog.scrollHeight;
+}
+
+// Добавляет пузырь сообщения со временем; текст выводится без разбора HTML
 function addChatMessage(role, text) {
-  const message = createNode("div", `chat-message chat-${role}`, text);
+  const time = new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+  const message = createNode("div", `chat-message chat-${role}`);
+  message.append(createNode("div", "chat-text", text), createNode("div", "chat-time", time));
   chatLog.append(message);
-  message.scrollIntoView({ block: "nearest" });
+  scrollChat();
   return message;
 }
 
-// Отправляет запрос серверу ассистента и возвращает разобранный ответ
+// Меняет текст уже показанного сообщения
+function setMessageText(message, text) {
+  message.querySelector(".chat-text").textContent = text;
+  scrollChat();
+}
+
+// Вставляет в сообщение плеер голосовой записи
+function addAudio(message, blob) {
+  const audio = document.createElement("audio");
+  audio.controls = true;
+  audio.src = URL.createObjectURL(blob);
+  message.prepend(audio);
+  scrollChat();
+  return audio;
+}
+
+// Отправляет запрос серверу ассистента; при ошибке бросает исключение с её текстом
 async function requestAssistant(path, contentType, body) {
   const response = await fetch(ASSISTANT_URL + path, {
     method: "POST",
     headers: { "Content-Type": contentType },
     body,
   });
-  const result = await response.json();
   if (!response.ok) {
-    throw new Error(result.error);
+    const { error } = await response.json();
+    throw new Error(error);
   }
-  return result;
+  return response;
 }
 
 // Объясняет ошибку запроса: TypeError означает, что до сервера не удалось достучаться
@@ -1161,12 +1188,13 @@ function showAddedOperation(operation, id) {
     formatDate(operation.date),
   ].join(" · ");
   const message = addChatMessage("assistant", `Записано: ${summary}`);
-  message.append(
-    createButton("Отменить", () => {
-      deleteOperation(id);
-      message.textContent = `Отменено: ${summary}`;
-    }),
-  );
+  const undoButton = createButton("Отменить", () => {
+    deleteOperation(id);
+    setMessageText(message, `Отменено: ${summary}`);
+    undoButton.remove();
+  });
+  message.append(undoButton);
+  scrollChat();
 }
 
 // Добавляет в бюджет операции от ассистента, проверяя каждую так же, как ввод из формы
@@ -1191,93 +1219,139 @@ function applyAssistantOperations(list) {
   });
 }
 
-// Отправляет переписку и данные бюджета серверу ассистента и показывает ответ
-async function askAssistant(question) {
+// Озвучивает ответ: добавляет в сообщение голосовую запись и проигрывает её
+async function speakReply(message, text) {
+  try {
+    const response = await requestAssistant("/speak", "application/json", JSON.stringify({ text }));
+    const audio = addAudio(message, await response.blob());
+    // Если браузер запретит автозапуск, запись можно включить кнопкой плеера
+    audio.play().catch(() => {});
+  } catch (error) {
+    addChatMessage("assistant", `Не удалось озвучить ответ. ${describeError(error)}`);
+  }
+}
+
+// Отправляет переписку и данные бюджета; на голосовое сообщение (isVoice) отвечает голосом
+async function askAssistant(question, isVoice = false) {
   if (!question || chatButton.disabled) {
     return;
   }
 
-  addChatMessage("user", question);
-  const reply = addChatMessage("assistant", "Думаю…");
+  // Голосовое сообщение пользователя уже показано в чате
+  if (!isVoice) {
+    addChatMessage("user", question);
+  }
+  const reply = addChatMessage("assistant", "Печатает…");
   const messages = [...chatHistory, { role: "user", text: question }];
   const data = { today: getToday(), operations, limit, regulars, categories: CATEGORIES };
   setChatBusy(true);
 
   try {
-    const result = await requestAssistant(
+    const response = await requestAssistant(
       "/chat",
       "application/json",
       JSON.stringify({ messages, data }),
     );
-    reply.textContent = result.answer;
+    const result = await response.json();
+    setMessageText(reply, result.answer);
     chatHistory = [...messages, { role: "assistant", text: result.answer }];
     applyAssistantOperations(result.added || []);
+    if (isVoice) {
+      await speakReply(reply, result.answer);
+    }
   } catch (error) {
-    reply.textContent = describeError(error);
+    setMessageText(reply, describeError(error));
   }
   setChatBusy(false);
 }
 
-// Переводит запись голоса в текст и отправляет его ассистенту как сообщение
-async function sendVoice(audio) {
-  const status = addChatMessage("assistant", "Распознаю речь…");
+// Показывает голосовое сообщение, переводит его в текст и отправляет ассистенту
+async function sendVoice(recording) {
+  const message = addChatMessage("user", "Распознаю…");
+  addAudio(message, recording);
   setChatBusy(true);
   let text = "";
 
   try {
-    ({ text } = await requestAssistant("/transcribe", audio.type, audio));
-    status.remove();
+    const response = await requestAssistant("/transcribe", recording.type, recording);
+    ({ text } = await response.json());
+    setMessageText(message, text || "Не расслышал. Повторите, пожалуйста.");
   } catch (error) {
-    status.textContent = describeError(error);
-    setChatBusy(false);
-    return;
+    setMessageText(message, describeError(error));
   }
 
   setChatBusy(false);
-  if (text) {
-    askAssistant(text);
-  } else {
-    addChatMessage("assistant", "Не расслышал. Повторите, пожалуйста.");
-  }
+  askAssistant(text, true);
 }
 
-// Первое нажатие начинает запись с микрофона, второе останавливает и отправляет её
-async function toggleRecording() {
-  if (recorder) {
-    recorder.stop();
-    return;
-  }
+// Переключает строку ввода и строку записи
+function showRecordingBar(isRecording) {
+  chatForm.hidden = isRecording;
+  recordingBar.hidden = !isRecording;
+}
 
+// Начинает запись с микрофона и показывает, сколько секунд она идёт
+async function startRecording() {
   setChatBusy(true);
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     const current = new MediaRecorder(stream);
     const chunks = [];
+    const startedAt = Date.now();
+    const showTime = () => {
+      const passed = Date.now() - startedAt;
+      const seconds = String(Math.floor(passed / 1000) % 60).padStart(2, "0");
+      recordTime.textContent = `● Запись ${Math.floor(passed / 60000)}:${seconds}`;
+      // Защита от забытой записи: через минуту она отправляется сама
+      if (passed >= MAX_RECORDING_MS) {
+        stopRecording(true);
+      }
+    };
+    const timer = setInterval(showTime, 250);
+
     current.addEventListener("dataavailable", (event) => chunks.push(event.data));
     current.addEventListener("stop", () => {
+      clearInterval(timer);
       stream.getTracks().forEach((track) => track.stop());
       recorder = null;
-      voiceButton.textContent = VOICE_BUTTON_TEXT;
-      sendVoice(new Blob(chunks, { type: current.mimeType }));
+      showRecordingBar(false);
+      setChatBusy(false);
+      if (shouldSendRecording) {
+        sendVoice(new Blob(chunks, { type: current.mimeType }));
+      }
     });
     current.start();
     recorder = current;
-    voiceButton.textContent = "⏹ Остановить и отправить";
-    voiceButton.disabled = false;
-    // Защита от забытой записи
-    setTimeout(() => current.state === "recording" && current.stop(), MAX_RECORDING_MS);
+    showTime();
+    showRecordingBar(true);
   } catch (error) {
     addChatMessage("assistant", "Не удалось включить микрофон. Разрешите доступ к нему в браузере.");
     setChatBusy(false);
   }
 }
 
-// Отправляет вопрос из поля ввода
+// Заканчивает запись: send = true — отправить, false — удалить
+function stopRecording(send) {
+  if (recorder && recorder.state === "recording") {
+    shouldSendRecording = send;
+    recorder.stop();
+  }
+}
+
+// Как в мессенджерах: пока поле пустое — микрофон, когда есть текст — кнопка отправки
+function updateChatButtons() {
+  const hasText = chatInput.value.trim() !== "";
+  chatButton.hidden = !hasText;
+  voiceButton.hidden = hasText;
+}
+
+// Отправляет сообщение из поля ввода
 function handleChatSubmit(event) {
   event.preventDefault();
   const question = chatInput.value.trim();
   if (!chatButton.disabled) {
     chatInput.value = "";
+    updateChatButtons();
     askAssistant(question);
   }
 }
@@ -1364,7 +1438,10 @@ statsTo.addEventListener("input", renderStats);
 statsUnit.addEventListener("input", renderStats);
 calendarMonth.addEventListener("input", renderCalendar);
 chatForm.addEventListener("submit", handleChatSubmit);
-voiceButton.addEventListener("click", toggleRecording);
+chatInput.addEventListener("input", updateChatButtons);
+voiceButton.addEventListener("click", startRecording);
+recordCancel.addEventListener("click", () => stopRecording(false));
+recordSend.addEventListener("click", () => stopRecording(true));
 chatSuggestions.querySelectorAll("button").forEach((button) => {
   button.addEventListener("click", () => askAssistant(button.textContent));
 });

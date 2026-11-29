@@ -19,19 +19,23 @@ MAX_AUDIO = 10_000_000
 ALLOWED_ORIGIN = "null"
 
 
-def create_handler(model, transcribe=voice.transcribe):
-    """Создаёт обработчик запросов для выбранной модели и распознавания речи."""
+def create_handler(model, transcribe=voice.transcribe, speak=voice.speak):
+    """Создаёт обработчик запросов: модель агента, распознавание и озвучка речи."""
 
     class Handler(BaseHTTPRequestHandler):
-        def send_json(self, status, payload):
-            """Отправляет ответ в виде JSON."""
-            body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        def send_body(self, status, content_type, body):
+            """Отправляет ответ указанного типа."""
             self.send_response(status)
-            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Access-Control-Allow-Origin", ALLOWED_ORIGIN)
             self.end_headers()
             self.wfile.write(body)
+
+        def send_json(self, status, payload):
+            """Отправляет ответ в виде JSON."""
+            body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            self.send_body(status, "application/json; charset=utf-8", body)
 
         def do_OPTIONS(self):
             """Отвечает на предварительную проверку браузера (CORS)."""
@@ -43,7 +47,7 @@ def create_handler(model, transcribe=voice.transcribe):
             self.end_headers()
 
         def do_POST(self):
-            """Направляет запрос: /chat — вопрос агенту, /transcribe — запись голоса."""
+            """Направляет запрос: /chat — агенту, /transcribe — в текст, /speak — в голос."""
             # Обычные сайты из интернета не должны тратить ваш ключ
             if self.headers.get("Origin") != ALLOWED_ORIGIN:
                 self.send_json(403, {"error": "Запрос разрешён только из index.html."})
@@ -54,6 +58,8 @@ def create_handler(model, transcribe=voice.transcribe):
                 self.handle_chat()
             elif self.path == "/transcribe" and content_type.startswith("audio/"):
                 self.handle_transcribe(content_type)
+            elif self.path == "/speak" and content_type == "application/json":
+                self.handle_speak()
             else:
                 self.send_json(404, {"error": "Неизвестный запрос."})
 
@@ -85,10 +91,25 @@ def create_handler(model, transcribe=voice.transcribe):
                 return
             self.run_model(lambda: {"text": transcribe(audio, content_type)})
 
+        def handle_speak(self):
+            """Принимает {text} и возвращает озвучку в формате MP3."""
+            try:
+                text = str(json.loads(self.read_body(MAX_BODY))["text"]).strip()
+                if not text:
+                    raise ValueError("пустой текст")
+            except (ValueError, KeyError, TypeError):
+                self.send_json(400, {"error": "Некорректный запрос."})
+                return
+            self.run_model(lambda: speak(text))
+
         def run_model(self, action):
             """Выполняет обращение к модели и отправляет результат или текст ошибки."""
             try:
-                self.send_json(200, action())
+                result = action()
+                if isinstance(result, bytes):
+                    self.send_body(200, "audio/mpeg", result)
+                else:
+                    self.send_json(200, result)
             except Exception as error:  # сервер не должен падать из-за ошибки провайдера
                 traceback.print_exc()
                 message = f"{type(error).__name__}: {error}"[:300]

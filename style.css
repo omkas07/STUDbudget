@@ -10,6 +10,7 @@
   --income: #15803d;
   --expense: #c62828;
   --warning-bg: #fdeaea;
+  --chat-own-bg: #d6e6ff;
   /* Цвета категорий по порядку в списке; 7 и 8 — запас для новых категорий */
   --chart-1: #257de0;
   --chart-2: #f47230;
@@ -33,6 +34,7 @@
   --income: #53c556;
   --expense: #ff7b72;
   --warning-bg: #3a1f22;
+  --chat-own-bg: #21385f;
   --chart-1: #338ced;
   --chart-2: #e76624;
   --chart-3: #00a888;
@@ -534,42 +536,105 @@ select {
   }
 }
 
+/* Чат в виде мессенджера: лента сообщений и строка ввода под ней */
 .chat-log {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
-  margin: 12px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  height: 55vh;
+  min-height: 260px;
+  margin: 12px 0 8px;
+  padding: 8px;
+  overflow-y: auto;
+  background: var(--page-bg);
+  border: 1px solid var(--border);
+  border-radius: 10px;
 }
 
 .chat-message {
+  flex: none;
   max-width: 85%;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  white-space: pre-wrap;
+  padding: 6px 10px 4px;
+  background: var(--card-bg);
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
 }
 
 .chat-user {
-  justify-self: end;
-  background: var(--accent);
-  color: var(--accent-text);
-  border-color: var(--accent);
+  align-self: flex-end;
+  background: var(--chat-own-bg);
+  border-bottom-right-radius: 3px;
 }
 
 .chat-assistant {
-  justify-self: start;
+  align-self: flex-start;
+  border-bottom-left-radius: 3px;
+}
+
+.chat-text {
+  white-space: pre-wrap;
+}
+
+.chat-time {
+  color: var(--muted);
+  font-size: 0.7rem;
+  text-align: right;
+}
+
+.chat-message audio {
+  display: block;
+  width: 260px;
+  max-width: 100%;
+  margin: 2px 0 4px;
 }
 
 .chat-message .button {
-  display: block;
   min-height: 32px;
-  margin-top: 6px;
+  margin-top: 4px;
   padding: 4px 10px;
   font-size: 0.85rem;
 }
 
-#chat-suggestions {
-  margin-bottom: 12px;
+.chat-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.chat-suggestions .button {
+  min-height: 32px;
+  padding: 4px 12px;
+  border-radius: 16px;
+  font-size: 0.85rem;
+}
+
+.chat-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chat-bar input {
+  flex: 1;
+  min-width: 0;
+  border-radius: 22px;
+}
+
+.round-button {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  font-size: 1.1rem;
+}
+
+.record-time {
+  flex: 1;
+  color: var(--expense);
+  font-weight: 600;
+  text-align: center;
 }
 
 .button:disabled {
