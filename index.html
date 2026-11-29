@@ -13,8 +13,20 @@
 
   <main class="layout">
     <div class="column">
-      <section class="card">
-        <h2>Итоги</h2>
+      <section class="card settings">
+        <div class="field">
+          <label for="month">Месяц</label>
+          <input id="month" type="month">
+        </div>
+        <div class="field">
+          <label for="limit">Лимит расходов на месяц, ₸</label>
+          <input id="limit" type="text" inputmode="decimal" autocomplete="off" placeholder="Не задан" aria-describedby="limit-error">
+          <p id="limit-error" class="error" aria-live="polite"></p>
+        </div>
+      </section>
+
+      <section id="totals" class="card">
+        <h2>Итоги за месяц</h2>
         <dl class="totals">
           <div class="total">
             <dt>Баланс</dt>
@@ -29,10 +41,12 @@
             <dd id="expense-total" class="expense"></dd>
           </div>
         </dl>
+        <p id="limit-status" class="limit-status"></p>
+        <p id="limit-warning" class="limit-warning" role="alert" hidden></p>
       </section>
 
       <section class="card">
-        <h2>Новая операция</h2>
+        <h2 id="form-title">Новая операция</h2>
         <form id="operation-form" class="form" novalidate>
           <div class="field">
             <label for="type">Тип</label>
@@ -60,7 +74,8 @@
             <input id="note" type="text" maxlength="200" autocomplete="off" placeholder="Необязательно">
           </div>
           <div class="actions">
-            <button type="submit" class="button">Добавить</button>
+            <button id="submit-button" type="submit" class="button">Добавить</button>
+            <button id="cancel-button" type="button" class="button button-secondary" hidden>Отмена</button>
           </div>
         </form>
       </section>
@@ -69,7 +84,29 @@
     <div class="column">
       <section class="card">
         <h2>Операции</h2>
+        <p id="list-empty" class="empty-message" hidden></p>
         <ul id="operation-list" class="operation-list"></ul>
+      </section>
+
+      <section class="card">
+        <h2>Расходы по категориям</h2>
+        <p id="report-empty" class="empty-message" hidden>За выбранный месяц расходов нет — диаграмму строить не из чего.</p>
+        <div id="report-content">
+          <table class="category-table">
+            <thead>
+              <tr>
+                <th scope="col">Категория</th>
+                <th scope="col">Сумма</th>
+                <th scope="col">Доля</th>
+              </tr>
+            </thead>
+            <tbody id="category-rows"></tbody>
+          </table>
+          <div class="chart-area">
+            <div id="chart" class="chart" role="img" aria-label="Круговая диаграмма расходов по категориям"></div>
+            <ul id="legend" class="legend"></ul>
+          </div>
+        </div>
       </section>
     </div>
   </main>

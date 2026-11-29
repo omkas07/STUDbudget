@@ -1,6 +1,7 @@
 "use strict";
 
 const STORAGE_KEY = "budget_umirzakov";
+const LIMIT_KEY = "limit_umirzakov";
 
 const CATEGORIES = {
   income: ["Стипендия", "Подработка", "Помощь семьи", "Другое"],
@@ -8,6 +9,7 @@ const CATEGORIES = {
 };
 
 const form = document.getElementById("operation-form");
+const formTitle = document.getElementById("form-title");
 const typeSelect = document.getElementById("type");
 const amountInput = document.getElementById("amount");
 const amountError = document.getElementById("amount-error");
@@ -15,12 +17,28 @@ const categorySelect = document.getElementById("category");
 const dateInput = document.getElementById("date");
 const dateError = document.getElementById("date-error");
 const noteInput = document.getElementById("note");
-const operationList = document.getElementById("operation-list");
+const submitButton = document.getElementById("submit-button");
+const cancelButton = document.getElementById("cancel-button");
+const monthInput = document.getElementById("month");
+const limitInput = document.getElementById("limit");
+const limitError = document.getElementById("limit-error");
+const totalsSection = document.getElementById("totals");
 const balanceOutput = document.getElementById("balance");
 const incomeOutput = document.getElementById("income-total");
 const expenseOutput = document.getElementById("expense-total");
+const limitStatus = document.getElementById("limit-status");
+const limitWarning = document.getElementById("limit-warning");
+const listEmpty = document.getElementById("list-empty");
+const operationList = document.getElementById("operation-list");
+const reportEmpty = document.getElementById("report-empty");
+const reportContent = document.getElementById("report-content");
+const categoryRows = document.getElementById("category-rows");
+const chart = document.getElementById("chart");
+const legend = document.getElementById("legend");
 
 let operations = loadOperations();
+let limit = loadLimit();
+let editingId = null;
 
 // Читает операции из localStorage; если там пусто или битый JSON, возвращает пустой массив
 function loadOperations() {
@@ -37,12 +55,31 @@ function saveOperations() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(operations));
 }
 
+// Читает лимит из localStorage; 0 означает, что лимит не задан
+function loadLimit() {
+  return parseAmount(localStorage.getItem(LIMIT_KEY) || "");
+}
+
+// Сохраняет лимит или удаляет ключ, если лимит убрали
+function saveLimit() {
+  if (limit) {
+    localStorage.setItem(LIMIT_KEY, String(limit));
+  } else {
+    localStorage.removeItem(LIMIT_KEY);
+  }
+}
+
 // Возвращает сегодняшнюю дату по местному времени в формате ГГГГ-ММ-ДД
 function getToday() {
   const now = new Date();
   const month = String(now.getMonth() + 1).padStart(2, "0");
   const day = String(now.getDate()).padStart(2, "0");
   return `${now.getFullYear()}-${month}-${day}`;
+}
+
+// Возвращает выбранный в фильтре месяц (ГГГГ-ММ), а если поле очищено — текущий
+function getSelectedMonth() {
+  return monthInput.value || getToday().slice(0, 7);
 }
 
 // Переводит дату из ГГГГ-ММ-ДД в привычный вид ДД.ММ.ГГГГ
@@ -60,25 +97,35 @@ function roundMoney(amount) {
   return Math.round(amount * 100) / 100;
 }
 
+// Превращает текст из поля в положительное число; если это невозможно, возвращает 0
+function parseAmount(text) {
+  const amount = roundMoney(Number(text.trim().replace(",", ".")));
+  return Number.isFinite(amount) && amount > 0 ? amount : 0;
+}
+
 // Заполняет список категорий в соответствии с выбранным типом операции
 function updateCategoryOptions() {
   const options = CATEGORIES[typeSelect.value].map((name) => new Option(name));
   categorySelect.replaceChildren(...options);
 }
 
-// Возвращает форму в исходное состояние с сегодняшней датой
+// Возвращает форму в режим добавления с сегодняшней датой
 function resetForm() {
+  editingId = null;
   form.reset();
   dateInput.value = getToday();
   amountError.textContent = "";
   dateError.textContent = "";
+  formTitle.textContent = "Новая операция";
+  submitButton.textContent = "Добавить";
+  cancelButton.hidden = true;
   updateCategoryOptions();
 }
 
 // Читает и проверяет поля формы; при ошибке выводит её под полем и возвращает null
 function readForm() {
-  const amount = roundMoney(Number(amountInput.value.trim().replace(",", ".")));
-  const isAmountValid = Number.isFinite(amount) && amount > 0;
+  const amount = parseAmount(amountInput.value);
+  const isAmountValid = amount > 0;
   const date = dateInput.value;
 
   amountError.textContent = isAmountValid ? "" : "Введите положительное число, например 1500";
@@ -103,16 +150,49 @@ function addOperation(data) {
   updateData();
 }
 
+// Загружает операцию в форму и включает режим редактирования
+function startEdit(id) {
+  const operation = operations.find((item) => item.id === id);
+  resetForm();
+  editingId = id;
+  typeSelect.value = operation.type;
+  updateCategoryOptions();
+  categorySelect.value = operation.category;
+  amountInput.value = operation.amount;
+  dateInput.value = operation.date;
+  noteInput.value = operation.note;
+  formTitle.textContent = "Редактирование операции";
+  submitButton.textContent = "Сохранить";
+  cancelButton.hidden = false;
+  amountInput.focus();
+}
+
+// Заменяет редактируемую операцию новыми данными, сохраняя её id
+function saveOperation(data) {
+  operations = operations.map((operation) =>
+    operation.id === editingId ? { id: editingId, ...data } : operation,
+  );
+  updateData();
+}
+
 // Удаляет операцию по её id
 function deleteOperation(id) {
+  if (id === editingId) {
+    resetForm();
+  }
   operations = operations.filter((operation) => operation.id !== id);
   updateData();
 }
 
-// Сохраняет данные и перерисовывает страницу после любого изменения
+// Сохраняет данные и перерисовывает страницу после любого изменения операций
 function updateData() {
   saveOperations();
   render();
+}
+
+// Оставляет только операции выбранного месяца
+function filterByMonth(list, month) {
+  return list.filter((operation) => operation.date.slice(0, 7) === month);
 }
 
 // Считает сумму доходов, сумму расходов и баланс
@@ -133,6 +213,26 @@ function calcTotals(list) {
     expense: roundMoney(expense),
     balance: roundMoney(income - expense),
   };
+}
+
+// Складывает расходы по категориям и сортирует по убыванию суммы
+function groupByCategory(list) {
+  const sums = {};
+
+  list
+    .filter((operation) => operation.type === "expense")
+    .forEach((operation) => {
+      sums[operation.category] = roundMoney((sums[operation.category] || 0) + operation.amount);
+    });
+
+  return Object.entries(sums)
+    .map(([name, sum]) => ({ name, sum }))
+    .sort((a, b) => b.sum - a.sum);
+}
+
+// Возвращает цвет категории: переменная --chart-N по её номеру в списке расходов
+function getCategoryColor(name) {
+  return `var(--chart-${CATEGORIES.expense.indexOf(name) + 1}, var(--muted))`;
 }
 
 // Создаёт элемент с классом и безопасно записанным текстом
@@ -170,17 +270,25 @@ function createOperationItem(operation) {
   );
 
   const actions = createNode("div", "actions");
-  actions.append(createButton("Удалить", () => deleteOperation(operation.id)));
+  actions.append(
+    createButton("Изменить", () => startEdit(operation.id)),
+    createButton("Удалить", () => deleteOperation(operation.id)),
+  );
 
   const item = createNode("li", "operation");
   item.append(info, amount, actions);
   return item;
 }
 
-// Выводит список операций, новые даты сверху
+// Выводит список операций (новые даты сверху) или подсказку, если он пуст
 function renderList(list) {
   const sorted = [...list].sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
   operationList.replaceChildren(...sorted.map(createOperationItem));
+
+  listEmpty.hidden = list.length > 0;
+  listEmpty.textContent = operations.length
+    ? "За выбранный месяц операций нет."
+    : "Операций пока нет. Добавьте первую с помощью формы.";
 }
 
 // Выводит баланс, доходы и расходы
@@ -191,13 +299,76 @@ function renderTotals(totals) {
   expenseOutput.textContent = formatMoney(totals.expense);
 }
 
-// Перерисовывает все части страницы по текущим данным
-function render() {
-  renderList(operations);
-  renderTotals(calcTotals(operations));
+// Выводит остаток лимита и предупреждает о превышении
+function renderLimit(expense) {
+  const remaining = roundMoney(limit - expense);
+  const isOver = limit > 0 && remaining < 0;
+
+  limitStatus.textContent = limit
+    ? `Остаток лимита: ${formatMoney(remaining)}`
+    : "Лимит расходов не задан";
+  limitWarning.hidden = !isOver;
+  limitWarning.textContent = isOver ? `Внимание: лимит превышен на ${formatMoney(-remaining)}!` : "";
+  totalsSection.classList.toggle("over-limit", isOver);
 }
 
-// Обрабатывает отправку формы
+// Выводит таблицу категорий: сумма и доля от всех расходов
+function renderCategories(categories, total) {
+  const rows = categories.map(({ name, sum }) => {
+    const row = document.createElement("tr");
+    row.append(
+      createNode("td", "", name),
+      createNode("td", "", formatMoney(sum)),
+      createNode("td", "", `${Math.round((sum / total) * 100)} %`),
+    );
+    return row;
+  });
+  categoryRows.replaceChildren(...rows);
+}
+
+// Рисует круговую диаграмму через conic-gradient и легенду к ней
+function renderChart(categories, total) {
+  let start = 0;
+  const sectors = categories.map(({ name, sum }) => {
+    const end = start + (sum / total) * 100;
+    const sector = `${getCategoryColor(name)} ${start}% ${end}%`;
+    start = end;
+    return sector;
+  });
+  chart.style.background = `conic-gradient(${sectors.join(", ")})`;
+
+  const items = categories.map(({ name }) => {
+    const marker = createNode("span", "legend-color");
+    marker.style.background = getCategoryColor(name);
+
+    const item = document.createElement("li");
+    item.append(marker, createNode("span", "", name));
+    return item;
+  });
+  legend.replaceChildren(...items);
+}
+
+// Показывает категории с диаграммой или сообщение, что расходов нет
+function renderExpenseReport(categories, total) {
+  const hasExpenses = categories.length > 0;
+  reportEmpty.hidden = hasExpenses;
+  reportContent.hidden = !hasExpenses;
+  renderCategories(categories, total);
+  renderChart(categories, total);
+}
+
+// Перерисовывает все части страницы по операциям выбранного месяца
+function render() {
+  const monthOperations = filterByMonth(operations, getSelectedMonth());
+  const totals = calcTotals(monthOperations);
+
+  renderList(monthOperations);
+  renderTotals(totals);
+  renderLimit(totals.expense);
+  renderExpenseReport(groupByCategory(monthOperations), totals.expense);
+}
+
+// Обрабатывает отправку формы: добавляет новую операцию или сохраняет изменённую
 function handleSubmit(event) {
   event.preventDefault();
   const data = readForm();
@@ -206,12 +377,36 @@ function handleSubmit(event) {
     return;
   }
 
-  addOperation(data);
+  if (editingId === null) {
+    addOperation(data);
+  } else {
+    saveOperation(data);
+  }
   resetForm();
+}
+
+// Проверяет введённый лимит, сохраняет его и пересчитывает остаток
+function handleLimitInput() {
+  const value = parseAmount(limitInput.value);
+
+  if (!value && limitInput.value.trim() !== "") {
+    limitError.textContent = "Лимит должен быть положительным числом";
+    return;
+  }
+
+  limitError.textContent = "";
+  limit = value;
+  saveLimit();
+  render();
 }
 
 form.addEventListener("submit", handleSubmit);
 typeSelect.addEventListener("change", updateCategoryOptions);
+cancelButton.addEventListener("click", resetForm);
+monthInput.addEventListener("input", render);
+limitInput.addEventListener("input", handleLimitInput);
 
+monthInput.value = getToday().slice(0, 7);
+limitInput.value = limit || "";
 resetForm();
 render();

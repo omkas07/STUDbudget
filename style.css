@@ -8,6 +8,15 @@
   --accent-text: #ffffff;
   --income: #15803d;
   --expense: #c62828;
+  --warning-bg: #fdeaea;
+  --chart-1: #257de0;
+  --chart-2: #f47230;
+  --chart-3: #00b894;
+  --chart-4: #f2a600;
+  --chart-5: #ee7fac;
+  --chart-6: #008a17;
+  --chart-7: #6a4ce2;
+  --chart-8: #ec4647;
 }
 
 * {
@@ -73,22 +82,118 @@ h2 {
   border-radius: 10px;
 }
 
+.settings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  align-items: start;
+}
+
 .totals {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-  gap: 8px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
   margin: 0;
+}
+
+.total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
 }
 
 .total dt {
   color: var(--muted);
-  font-size: 0.85rem;
 }
 
 .total dd {
   margin: 0;
   font-size: 1.25rem;
   font-weight: 600;
+}
+
+.limit-status {
+  margin: 12px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.limit-warning {
+  margin: 8px 0 0;
+  color: var(--expense);
+  font-weight: 700;
+}
+
+.over-limit {
+  background: var(--warning-bg);
+  border: 2px solid var(--expense);
+}
+
+.empty-message {
+  margin: 0;
+  color: var(--muted);
+}
+
+.category-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.category-table th,
+.category-table td {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.category-table th {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 400;
+}
+
+.category-table th + th,
+.category-table td + td {
+  padding-left: 12px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.chart-area {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  margin-top: 16px;
+}
+
+.chart {
+  width: min(220px, 100%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+
+.legend {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+}
+
+.legend-color {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
 }
 
 .income {
